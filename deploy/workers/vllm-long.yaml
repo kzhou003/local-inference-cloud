@@ -1,0 +1,90 @@
+# Pool "long": documents and long-context requests, isolated from the chat pool (S5).
+# EndpointSlices of Service vllm-long.
+apiVersion: v1
+kind: Service
+metadata:
+  name: vllm-long
+  namespace: lic
+  labels: {app: vllm, pool: long}
+spec:
+  clusterIP: None            # headless: the router balances per pod, not kube-proxy
+  selector: {app: vllm, pool: long}
+  ports:
+    - {name: http, port: 8000, targetPort: 8000}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm-long
+  namespace: lic
+  labels: {app: vllm, pool: long}
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}   # needs one spare GPU slot to roll
+  selector:
+    matchLabels: {app: vllm, pool: long}
+  template:
+    metadata:
+      labels: {app: vllm, pool: long, model: qwen3-1.7b}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+    spec:
+      runtimeClassName: nvidia
+      nodeSelector: {lic.dev/pool: gpu}
+      tolerations:
+        - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: vllm
+          image: lic-registry.localhost:5050/vllm/vllm-openai:v0.34.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - Qwen/Qwen3-1.7B                    # model (positional)
+            - --revision=70d244cc86ccca08cf5af4e1e306ecf908b1ad5e
+            - --served-model-name=qwen3
+            - --port=8000
+            - --max-model-len=16384
+            # Fixed KV size instead of --gpu-memory-utilization: several engines share one
+            # card and start at the same time, and memory profiling then counts the other
+            # engines' allocations as its own (first attempt: "Available KV cache memory: -0.94 GiB").
+            - --kv-cache-memory-bytes=4096M   # long prompts need more KV per request
+            # Still needed: at start-up vLLM refuses to run unless free memory >= this fraction
+            # of the whole card (default 0.92 = 28.8 GiB, impossible with a neighbour running).
+            - --gpu-memory-utilization=0.15
+            - --max-num-seqs=16
+            - --enable-prefix-caching
+          env:
+            - {name: HF_HOME, value: /models/hf}
+            - {name: HF_HUB_OFFLINE, value: "1"}
+            - {name: POD_NAME, valueFrom: {fieldRef: {fieldPath: metadata.name}}}
+          ports:
+            - {name: http, containerPort: 8000}
+          resources:
+            requests: {cpu: "2", memory: 6Gi, nvidia.com/gpu: 1}
+            limits: {memory: 12Gi, nvidia.com/gpu: 1}
+          startupProbe:              # weights load + torch.compile + CUDA graph capture
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            failureThreshold: 90
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            failureThreshold: 3
+          volumeMounts:
+            - {name: hf, mountPath: /models/hf}
+            - {name: dshm, mountPath: /dev/shm}
+            - {name: cache, mountPath: /root/.cache}
+      volumes:
+        - name: hf
+          hostPath: {path: /models/hf, type: Directory}
+        - name: dshm
+          emptyDir: {medium: Memory, sizeLimit: 2Gi}
+        - name: cache                # torch.compile / CUDA graph caches survive pod restarts on the node
+          hostPath: {path: /var/lib/lic-cache/vllm, type: DirectoryOrCreate}

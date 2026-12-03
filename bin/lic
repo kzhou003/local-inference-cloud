@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# lic: day-to-day commands for the local inference cloud on latte.
+#   lic up | down | status | gpu-off | gpu-on
+#   lic build-router                    rebuild + push the router image, roll it out
+#   lic state                           router view: policy, admission, workers, in-flight
+#   lic policy <rr|least|p2c|session|prefix|cache_load>
+#   lic set '<json>'                    e.g. lic set '{"admission":{"max_queue":32}}'
+#   lic baseline                        router back to rr, admission off, long pool off
+#   lic plan [--sweep]                  placement simulator (S10)
+#   lic load <workload> [loadgen args]  run the load generator (see loadgen/loadgen.py)
+#   lic summary <jsonl...> [--tag t]    percentile / goodput summary of saved runs
+#   lic prom '<promql>'                 instant Prometheus query, one line per series
+# evolution lab:
+#   lic build-evolve                    build + push the evolve image, deploy controller/cronjob
+#   lic ev <pipeline args>              run one evolve pipeline command as a Kubernetes Job, stream its log
+#                                       e.g. lic ev discover | lic ev dataset --tags x | lic ev ledger
+#   lic controller pause|resume|state   adaptive controller
+#   lic pull-state                      copy the /data PVC (experience, registry, ledger) to ./state
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+export PATH="$HOME/.local/bin:$PATH"
+API="${LIC_URL:-http://127.0.0.1:8080}"
+REG=localhost:5050
+ROUTER_TAG="${ROUTER_TAG:-0.2}"
+EVOLVE_TAG="${EVOLVE_TAG:-0.1}"
+cd "$ROOT"
+
+dashboards() {
+  kubectl -n monitoring create configmap grafana-dashboards --from-file=deploy/monitoring/dashboards/dashboard.json \
+    --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+}
+
+case "${1:-help}" in
+  up)
+    docker image inspect lic/k3s-cuda:v1.35.5-k3s1 >/dev/null 2>&1 || docker build -t lic/k3s-cuda:v1.35.5-k3s1 cluster/k3s-cuda
+    k3d cluster list lic >/dev/null 2>&1 || k3d cluster create --config cluster/k3d.yaml
+    helm repo add nvdp https://nvidia.github.io/k8s-device-plugin >/dev/null 2>&1 || true
+    helm upgrade --install nvdp nvdp/nvidia-device-plugin --version 0.20.2 -n nvidia-device-plugin \
+      --create-namespace -f deploy/gpu/device-plugin-values.yaml --wait >/dev/null
+    docker image inspect $REG/vllm/vllm-openai:v0.34.0 >/dev/null 2>&1 || {
+      docker pull vllm/vllm-openai:v0.34.0 && docker tag vllm/vllm-openai:v0.34.0 $REG/vllm/vllm-openai:v0.34.0; }
+    docker push -q $REG/vllm/vllm-openai:v0.34.0 >/dev/null
+    docker build -q -t $REG/lic/router:$ROUTER_TAG router >/dev/null && docker push -q $REG/lic/router:$ROUTER_TAG >/dev/null
+    docker build -q -f evolve/Dockerfile -t $REG/lic/evolve:$EVOLVE_TAG . >/dev/null && docker push -q $REG/lic/evolve:$EVOLVE_TAG >/dev/null
+    kubectl apply -f deploy/base/ -f deploy/router/ -f deploy/monitoring/ -f deploy/workers/vllm-interactive.yaml -f deploy/evolve/ >/dev/null
+    dashboards
+    kubectl -n lic rollout status deploy/vllm-interactive --timeout=10m
+    echo "API: $API/v1   Grafana: $API/grafana   Prometheus: $API/prometheus"
+    ;;
+  down) k3d cluster delete lic ;;
+  gpu-off)  # free the card for llama-swap without deleting anything
+    # remember replica counts first, then pause KEDA at 0 (otherwise it scales straight back to min)
+    kubectl -n lic get deploy -l app=vllm -o name | while read -r d; do
+      kubectl -n lic annotate "$d" lic.dev/replicas="$(kubectl -n lic get "$d" -o jsonpath='{.spec.replicas}')" --overwrite >/dev/null; done
+    kubectl -n lic get scaledobject vllm-interactive >/dev/null 2>&1 && \
+      kubectl -n lic annotate scaledobject vllm-interactive autoscaling.keda.sh/paused-replicas=0 --overwrite >/dev/null
+    kubectl -n lic get deploy -l app=vllm -o name | while read -r d; do kubectl -n lic scale "$d" --replicas=0; done ;;
+  gpu-on)
+    kubectl -n lic get deploy -l app=vllm -o name | while read -r d; do
+      n=$(kubectl -n lic get "$d" -o jsonpath='{.metadata.annotations.lic\.dev/replicas}'); kubectl -n lic scale "$d" --replicas="${n:-1}"; done
+    kubectl -n lic get scaledobject vllm-interactive >/dev/null 2>&1 && \
+      kubectl -n lic annotate scaledobject vllm-interactive autoscaling.keda.sh/paused-replicas- >/dev/null || true ;;
+  status)
+    kubectl get nodes -L lic.dev/pool
+    kubectl get node k3d-lic-agent-0 -o jsonpath='GPU slots allocatable: {.status.allocatable.nvidia\.com/gpu}{"\n"}'
+    kubectl -n lic get deploy,pods -o wide
+    nvidia-smi --query-gpu=memory.used,memory.total,utilization.gpu --format=csv,noheader
+    ;;
+  build-router)
+    docker build -q -t $REG/lic/router:$ROUTER_TAG router >/dev/null && docker push -q $REG/lic/router:$ROUTER_TAG >/dev/null
+    kubectl -n lic rollout restart deploy/lic-router && kubectl -n lic rollout status deploy/lic-router ;;
+  dashboards) dashboards ;;
+  state) curl -s "$API/admin/state" | python3 -m json.tool ;;
+  policy) curl -s -X POST "$API/admin/config" -d "{\"policy\":\"$2\"}" | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d.get("policy", d))' ;;
+  set) curl -s -X POST "$API/admin/config" -d "$2" | python3 -m json.tool ;;
+  baseline)  # router back to the ConfigMap defaults: rr, no admission, no long pool
+    curl -s -X POST "$API/admin/config" -d '{"policy":"rr","long_pool":null,"reset_index":true,"admission":{"max_inflight_per_worker":0,"max_queue":0,"queue_timeout_s":30,"max_batch_inflight":0}}' >/dev/null
+    echo "router reset: policy rr, admission off, long_pool off" ;;
+  plan) shift; "$ROOT/.venv/bin/python" planner/placement.py "$@" ;;
+  load) shift; "$ROOT/.venv/bin/python" loadgen/loadgen.py run "$@" ;;
+  summary) shift; "$ROOT/.venv/bin/python" loadgen/loadgen.py summary "$@" ;;
+  prom)
+    curl -s "$API/prometheus/api/v1/query" --data-urlencode "query=$2" | python3 -c '
+import sys, json
+for r in json.load(sys.stdin)["data"]["result"]:
+    m = {k: v for k, v in r["metric"].items() if k in ("pod", "pool", "worker", "reason", "code")}
+    print("%12.4f  %s" % (float(r["value"][1]), m))' ;;
+  build-evolve)
+    docker build -q -f evolve/Dockerfile -t $REG/lic/evolve:$EVOLVE_TAG . >/dev/null && docker push -q $REG/lic/evolve:$EVOLVE_TAG >/dev/null
+    kubectl apply -f deploy/evolve/ >/dev/null
+    kubectl -n lic rollout restart deploy/lic-controller && kubectl -n lic rollout status deploy/lic-controller ;;
+  ev)
+    shift
+    name="ev-$(date +%H%M%S)-$RANDOM"
+    args=$(python3 -c 'import json,sys; print(json.dumps(["evolve.pipeline"]+sys.argv[1:]))' "$@")
+    kubectl -n lic create job "$name" --from=cronjob/lic-evolve --dry-run=client -o json | python3 -c '
+import json, sys
+j = json.load(sys.stdin); c = j["spec"]["template"]["spec"]["containers"][0]
+c["args"] = json.loads(sys.argv[1]); print(json.dumps(j))' "$args" | kubectl apply -f - >/dev/null
+    for _ in $(seq 180); do  # wait until the container has started (or already finished)
+      ph=$(kubectl -n lic get pod -l job-name="$name" -o jsonpath='{.items[*].status.phase}' 2>/dev/null || true)
+      [ -n "$ph" ] && [ "$ph" != Pending ] && break; sleep 1; done
+    kubectl -n lic logs -f job/"$name" 2>/dev/null > "/tmp/$name.log" &
+    lp=$!
+    tail -n +1 -f "/tmp/$name.log" --pid=$lp 2>/dev/null &
+    while :; do  # the Job, not the log stream, decides when we are done
+      st=$(kubectl -n lic get job "$name" -o jsonpath='{.status.succeeded}{.status.failed}' 2>/dev/null || true)
+      [ -n "$st" ] && break; sleep 1; done
+    wait $lp 2>/dev/null || true; sleep 0.5
+    [ -s "/tmp/$name.log" ] || kubectl -n lic logs job/"$name"
+    rm -f "/tmp/$name.log"
+    [ "$(kubectl -n lic get job "$name" -o jsonpath='{.status.succeeded}')" = 1 ] ;;
+  controller)
+    case "${2:-state}" in
+      pause|resume) curl -s -X POST "$API/control/$2"; echo ;;
+      *) curl -s "$API/control/state" | python3 -m json.tool ;;
+    esac ;;
+  pull-state)
+    pod=$(kubectl -n lic get pod -l app=lic-router -o jsonpath='{.items[0].metadata.name}')
+    mkdir -p state && kubectl -n lic exec "$pod" -- tar cf - -C /data . | tar xf - -C state
+    du -sh state ;;
+  *) sed -n '2,26p' "$0" ;;
+esac

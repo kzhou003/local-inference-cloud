@@ -1,0 +1,121 @@
+# lic-evolve: the slow loops.
+#   lic-controller (Deployment)  adaptive controller, every 5 s: regime -> validated profile/admission
+#   lic-evolve (CronJob)         discover -> plan -> validate -> reconcile; SUSPENDED by default,
+#                                run on demand with  bin/lic evolve  (kubectl create job --from=cronjob/lic-evolve)
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: lic-evolve, namespace: lic}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: lic-evolve, namespace: lic}
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list, watch, create, patch, update, delete]
+  - apiGroups: [""]
+    resources: [pods, configmaps]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: lic-evolve, namespace: lic}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: lic-evolve}
+subjects: [{kind: ServiceAccount, name: lic-evolve, namespace: lic}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: lic-evolve-nodes}
+rules:
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: lic-evolve-nodes}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: lic-evolve-nodes}
+subjects: [{kind: ServiceAccount, name: lic-evolve, namespace: lic}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lic-controller
+  namespace: lic
+  labels: {app: lic-controller}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: lic-controller}}
+  template:
+    metadata:
+      labels: {app: lic-controller}
+      annotations: {prometheus.io/scrape: "true", prometheus.io/port: "9100"}
+    spec:
+      serviceAccountName: lic-evolve
+      nodeSelector: {lic.dev/pool: cpu}
+      containers:
+        - name: controller
+          image: lic-registry.localhost:5050/lic/evolve:0.1
+          imagePullPolicy: Always
+          args: [evolve.controllers.run]
+          env:
+            - {name: LIC_CONTROLLER_PAUSED, value: "1"}   # starts paused; bin/lic controller resume
+          ports: [{name: http, containerPort: 9100}]
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          volumeMounts: [{name: data, mountPath: /data}]
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: lic-data}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: lic-controller, namespace: lic}
+spec:
+  selector: {app: lic-controller}
+  ports: [{name: http, port: 80, targetPort: 9100}]
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: lic-evolve, namespace: lic}
+spec:
+  schedule: "*/30 * * * *"
+  suspend: true                  # no unattended changes until you turn it on
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          serviceAccountName: lic-evolve
+          restartPolicy: Never
+          nodeSelector: {lic.dev/pool: cpu}
+          containers:
+            - name: evolve
+              image: lic-registry.localhost:5050/lic/evolve:0.1
+              imagePullPolicy: Always
+              args: [evolve.pipeline, evolve]   # scans the whole HF cache: keep the scope stable, or entities show up as "gone"
+              resources:
+                requests: {cpu: 500m, memory: 512Mi}
+                limits: {memory: 2Gi}
+              volumeMounts:
+                - {name: data, mountPath: /data}
+                - {name: hf, mountPath: /models/hf, readOnly: true}
+          volumes:
+            - name: data
+              persistentVolumeClaim: {claimName: lic-data}
+            - name: hf
+              hostPath: {path: /models/hf, type: Directory}
+---
+# /control/state, /control/pause, /control/resume through the gateway (lab only: keep internal in a real cloud)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: {name: lic-control, namespace: lic}
+spec:
+  rules:
+    - http:
+        paths:
+          - {path: /control, pathType: Prefix, backend: {service: {name: lic-controller, port: {number: 80}}}}

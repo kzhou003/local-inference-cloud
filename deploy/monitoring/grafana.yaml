@@ -1,0 +1,71 @@
+# Grafana at http://localhost:8080/grafana (anonymous admin: this is a lab, not production).
+# The dashboard comes from ConfigMap grafana-dashboards, generated from dashboard.json:
+#   kubectl -n monitoring create configmap grafana-dashboards --from-file=dashboards/dashboard.json \
+#     --dry-run=client -o yaml | kubectl apply -f -
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: grafana-provisioning, namespace: monitoring}
+data:
+  datasources.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: prom
+        type: prometheus
+        url: http://prometheus.monitoring:9090/prometheus
+        isDefault: true
+        jsonData: {timeInterval: 5s}
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: lic
+        folder: ""
+        type: file
+        options: {path: /var/lib/grafana/dashboards}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: grafana, namespace: monitoring}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: grafana}}
+  template:
+    metadata: {labels: {app: grafana}}
+    spec:
+      nodeSelector: {lic.dev/pool: cpu}
+      containers:
+        - name: grafana
+          image: grafana/grafana:12.2.1
+          env:
+            - {name: GF_SERVER_ROOT_URL, value: "%(protocol)s://%(domain)s:%(http_port)s/grafana/"}
+            - {name: GF_SERVER_SERVE_FROM_SUB_PATH, value: "true"}
+            - {name: GF_AUTH_ANONYMOUS_ENABLED, value: "true"}
+            - {name: GF_AUTH_ANONYMOUS_ORG_ROLE, value: Admin}
+            - {name: GF_AUTH_DISABLE_LOGIN_FORM, value: "true"}
+            - {name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH, value: /var/lib/grafana/dashboards/dashboard.json}
+          ports: [{name: http, containerPort: 3000}]
+          volumeMounts:
+            - {name: prov, mountPath: /etc/grafana/provisioning/datasources/datasources.yaml, subPath: datasources.yaml}
+            - {name: prov, mountPath: /etc/grafana/provisioning/dashboards/dashboards.yaml, subPath: dashboards.yaml}
+            - {name: dashboards, mountPath: /var/lib/grafana/dashboards}
+      volumes:
+        - name: prov
+          configMap: {name: grafana-provisioning}
+        - name: dashboards
+          configMap: {name: grafana-dashboards}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: grafana, namespace: monitoring}
+spec:
+  selector: {app: grafana}
+  ports: [{name: http, port: 3000, targetPort: 3000}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: {name: grafana, namespace: monitoring}
+spec:
+  rules:
+    - http:
+        paths:
+          - {path: /grafana, pathType: Prefix, backend: {service: {name: grafana, port: {number: 3000}}}}

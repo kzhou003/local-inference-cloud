@@ -1,0 +1,111 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: lic-router, namespace: lic}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: lic-router, namespace: lic}
+rules:
+  - apiGroups: [discovery.k8s.io]
+    resources: [endpointslices]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: lic-router, namespace: lic}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: lic-router}
+subjects:
+  - {kind: ServiceAccount, name: lic-router, namespace: lic}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: lic-router, namespace: lic}
+data:
+  router.yaml: |
+    policy: rr
+    profile: LOAD_BALANCED       # cost-model profile for policy "cost" (the adaptive controller switches it)
+    namespace: lic
+    pools:                       # first pool is the default
+      interactive: {service: vllm-interactive}
+      long: {service: vllm-long}
+    long_pool: null              # set to "long" to send long prompts to that pool (S5)
+    long_prompt_tokens: 3000
+    admission:
+      max_inflight_per_worker: 0 # 0 = unlimited; S4 turns admission on
+      max_queue: 0
+      queue_timeout_s: 30
+      max_batch_inflight: 0
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lic-router
+  namespace: lic
+  labels: {app: lic-router}
+spec:
+  replicas: 1                    # routing state is in memory; see the HTML notes on scaling it
+  strategy: {type: Recreate}     # the data PVC is ReadWriteOnce
+  selector:
+    matchLabels: {app: lic-router}
+  template:
+    metadata:
+      labels: {app: lic-router}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9000"
+        checksum/config: v2
+    spec:
+      serviceAccountName: lic-router
+      nodeSelector: {lic.dev/pool: cpu}
+      containers:
+        - name: router
+          image: lic-registry.localhost:5050/lic/router:0.2
+          imagePullPolicy: Always
+          ports:
+            - {name: http, containerPort: 9000}
+          resources:
+            requests: {cpu: "2", memory: 256Mi}
+            limits: {memory: 1Gi}
+          # Lesson from S2 and S8: the probe shares the event loop with the proxy. Under overload
+          # the loop is slow, a readiness probe fails, Traefik drops the only router and returns
+          # "no available server" for everything: overload turns into a full outage that lasts
+          # until the probe recovers. So: no readinessProbe. startupProbe gates the first start,
+          # livenessProbe (lenient) restarts a router that is really hung. Overload is handled by
+          # admission control (bounded queue), not by health checks.
+          startupProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 6
+          volumeMounts:
+            - {name: config, mountPath: /etc/lic-router}
+            - {name: data, mountPath: /data}       # experience store (decision/outcome/control rows)
+      volumes:
+        - name: config
+          configMap: {name: lic-router}
+        - name: data
+          persistentVolumeClaim: {claimName: lic-data}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: lic-router, namespace: lic}
+spec:
+  selector: {app: lic-router}
+  ports:
+    - {name: http, port: 80, targetPort: 9000}
+---
+# Traefik (k3s built-in) is the gateway: http://localhost:8080/v1/... on latte.
+# /admin is exposed too so the scenarios can flip policies; a real cloud keeps it internal.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: {name: lic-api, namespace: lic}
+spec:
+  rules:
+    - http:
+        paths:
+          - {path: /v1, pathType: Prefix, backend: {service: {name: lic-router, port: {number: 80}}}}
+          - {path: /admin, pathType: Prefix, backend: {service: {name: lic-router, port: {number: 80}}}}

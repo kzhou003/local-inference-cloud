@@ -1,0 +1,44 @@
+# k3d cluster "lic" (local inference cloud): Kubernetes nodes are Docker containers on latte.
+#   server-0  control plane + CPU pool   (router, Prometheus, Grafana, KEDA)
+#   agent-0   GPU pool, tainted so only GPU workloads land there
+# The RTX 5090 is passed into the node containers; inside the cluster the NVIDIA device
+# plugin advertises it as nvidia.com/gpu with time-slicing (see deploy/gpu/).
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: lic
+servers: 1
+agents: 1
+image: lic/k3s-cuda:v1.35.5-k3s1
+kubeAPI:
+  hostIP: 127.0.0.1
+  hostPort: "6550"
+ports:
+  - port: 127.0.0.1:8080:80        # Traefik ingress = the "API gateway" of this cloud
+    nodeFilters: [loadbalancer]
+volumes:
+  # Node-local model cache (in a real cloud: a pre-pulled cache on local NVMe or a PVC).
+  - volume: ${HOME}/.cache/huggingface:/models/hf
+    nodeFilters: [all]
+registries:
+  create:
+    name: lic-registry.localhost
+    host: 127.0.0.1
+    hostPort: "5050"
+options:
+  runtime:
+    gpuRequest: all
+  k3s:
+    extraArgs:
+      - arg: --node-taint=nvidia.com/gpu=present:NoSchedule
+        nodeFilters: [agent:0]
+    nodeLabels:
+      - label: lic.dev/pool=gpu
+        nodeFilters: [agent:0]
+      - label: nvidia.com/gpu.present=true   # what the device-plugin chart's node affinity looks for
+        nodeFilters: [agent:0]
+      - label: lic.dev/pool=cpu
+        nodeFilters: [server:0]
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    switchCurrentContext: true

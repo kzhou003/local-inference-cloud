@@ -1,0 +1,26 @@
+# GPU utilisation / memory / power from nvidia-smi on the GPU node. It sees the whole card,
+# so it shows the sum of all time-sliced pods (vLLM's own metrics are per pod).
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: {name: gpu-exporter, namespace: monitoring}
+spec:
+  selector: {matchLabels: {app: gpu-exporter}}
+  template:
+    metadata:
+      labels: {app: gpu-exporter}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9835"
+    spec:
+      runtimeClassName: nvidia
+      nodeSelector: {lic.dev/pool: gpu}
+      tolerations:
+        - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+      containers:
+        - name: exporter
+          image: utkuozdemir/nvidia_gpu_exporter:1.4.1
+          env:
+            # no nvidia.com/gpu request: watching the card must not take one of the 4 slots
+            - {name: NVIDIA_VISIBLE_DEVICES, value: all}
+            - {name: NVIDIA_DRIVER_CAPABILITIES, value: utility}
+          ports: [{name: http, containerPort: 9835}]

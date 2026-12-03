@@ -1,0 +1,15 @@
+# S0/S9: a throwaway pod that asks for one GPU slot and prints what it sees.
+apiVersion: v1
+kind: Pod
+metadata: {name: gpu-smoke, namespace: lic}
+spec:
+  restartPolicy: Never
+  runtimeClassName: nvidia
+  tolerations:
+    - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+  containers:
+    - name: cuda
+      image: nvidia/cuda:12.8.1-base-ubuntu24.04
+      command: [sh, -c, "nvidia-smi --query-gpu=name,memory.used,memory.total --format=csv; nvidia-smi --query-compute-apps=pid,used_memory --format=csv"]
+      resources:
+        limits: {nvidia.com/gpu: 1}

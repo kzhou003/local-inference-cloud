@@ -1,0 +1,10 @@
+# Limits every plan must respect (evolve/planner.py validate) and release-gate thresholds
+# (evolve/reconcile.py gate). Changing a budget is itself a reviewed change.
+gpu_memory_max_frac: 0.90        # of physical GPU memory, including the rollout surge pod
+reserved_other_bytes: 0          # memory held by non-cluster tenants (llama-swap); set when sharing
+surge_slots: 1                   # one extra GPU slot for maxSurge / the canary
+kv_step: 1024M                   # R3 grows the KV budget in steps of this size
+kv_max: 6144M
+reservation_quantile: p90        # interactive SLO class
+tpot_regress: 1.10               # canary TPOT p50 may be at most 10% worse than stable
+ttft_regress: 1.25               # canary TTFT p95 at most 25% (+50 ms) worse

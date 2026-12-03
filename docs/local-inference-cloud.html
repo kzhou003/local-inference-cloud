@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local Inference Cloud 实操</title>
+<style>
+:root{
+  --page:#f9f9f7; --surface:#fcfcfb; --surface-2:#f1f0ec; --ink:#0b0b0b; --ink-2:#52514e; --muted:#898781;
+  --grid:#e1e0d9; --axis:#c3c2b7; --border:#e1e0d9;
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100;
+  --good:#006300; --bad:#c0392b; --warn-bg:#fff6e0; --warn-ink:#6b4a00; --note-bg:#eef4fc; --note-ink:#173f70;
+  --code-bg:#f3f2ee; --accent:#2a78d6;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --page:#0d0d0d; --surface:#1a1a19; --surface-2:#222220; --ink:#f0efec; --ink-2:#c3c2b7; --muted:#898781;
+  --grid:#2c2c2a; --axis:#383835; --border:#2c2c2a;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500;
+  --good:#0ca30c; --bad:#e66767; --warn-bg:#2b2310; --warn-ink:#f2d38a; --note-bg:#14202f; --note-ink:#b9d3f3;
+  --code-bg:#141413; --accent:#3987e5;
+}}
+:root[data-theme="dark"]{
+  --page:#0d0d0d; --surface:#1a1a19; --surface-2:#222220; --ink:#f0efec; --ink-2:#c3c2b7; --muted:#898781;
+  --grid:#2c2c2a; --axis:#383835; --border:#2c2c2a;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500;
+  --good:#0ca30c; --bad:#e66767; --warn-bg:#2b2310; --warn-ink:#f2d38a; --note-bg:#14202f; --note-ink:#b9d3f3;
+  --code-bg:#141413; --accent:#3987e5;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Segoe UI",sans-serif}
+code,pre,kbd{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+a{color:var(--accent)}
+.layout{display:grid;grid-template-columns:250px minmax(0,1fr);max-width:1240px;margin:0 auto}
+nav.toc{position:sticky;top:0;height:100vh;overflow:auto;padding:28px 18px;border-right:1px solid var(--border);font-size:13.5px}
+nav.toc .brand{font-weight:700;font-size:15px;margin-bottom:14px}
+nav.toc a{display:block;color:var(--ink-2);text-decoration:none;padding:3px 8px;border-radius:6px}
+nav.toc a:hover{background:var(--surface-2);color:var(--ink)}
+nav.toc .grp{margin:14px 0 4px;color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em}
+main{padding:36px 44px 80px;min-width:0}
+h1{font-size:30px;line-height:1.25;margin:0 0 10px}
+h2{font-size:22px;margin:56px 0 14px;padding-top:8px;border-top:1px solid var(--border)}
+h3{font-size:17px;margin:26px 0 8px}
+h4{font-size:14px;margin:18px 0 6px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em}
+p{margin:8px 0}
+.lead{color:var(--ink-2);font-size:16px;max-width:820px}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+.pill{font-size:12px;padding:2px 9px;border:1px solid var(--border);border-radius:999px;color:var(--ink-2);background:var(--surface)}
+.box{border-radius:10px;padding:12px 16px;margin:14px 0;border:1px solid var(--border);background:var(--surface)}
+.box.warn{background:var(--warn-bg);color:var(--warn-ink);border-color:transparent}
+.box.note{background:var(--note-bg);color:var(--note-ink);border-color:transparent}
+.box b{color:inherit}
+pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:12px 14px;overflow:auto;font-size:12.8px;line-height:1.55;position:relative;margin:8px 0}
+pre .c{color:var(--muted)}
+code{font-size:.92em;background:var(--code-bg);padding:1px 5px;border-radius:4px}
+pre code{background:none;padding:0}
+p code,li code,td code{overflow-wrap:anywhere}
+.copy{position:absolute;top:6px;right:6px;font-size:11px;padding:2px 8px;border-radius:5px;border:1px solid var(--border);background:var(--surface);color:var(--ink-2);cursor:pointer}
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:10px 0;display:block;overflow-x:auto}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--grid);vertical-align:top}
+th{color:var(--ink-2);font-weight:600;white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.hl td{background:var(--surface-2)}
+.good{color:var(--good);font-weight:600}.bad{color:var(--bad);font-weight:600}
+.scn{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:6px 22px 18px;margin:22px 0}
+.scn>header{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:14px 0 4px}
+.scn>header h3{margin:0}
+.tag{font-size:11.5px;padding:1px 8px;border-radius:999px;background:var(--surface-2);color:var(--ink-2)}
+.q{font-size:15px;color:var(--ink-2);margin:4px 0 6px}
+details{border:1px solid var(--border);border-radius:8px;padding:6px 12px;margin:10px 0;background:var(--page)}
+details summary{cursor:pointer;color:var(--ink-2);font-weight:600}
+.say{border-left:3px solid var(--accent);padding:4px 12px;margin:10px 0;color:var(--ink-2);font-style:italic}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.chart{position:relative;margin:10px 0}
+.chart svg{width:100%;height:auto;display:block}
+.legend{display:flex;gap:16px;font-size:12.5px;color:var(--ink-2);margin:4px 0 0}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-size:12px;box-shadow:0 2px 10px rgba(0,0,0,.12);display:none;white-space:nowrap;color:var(--ink)}
+.diagram svg{width:100%;height:auto}
+.check{display:flex;gap:8px;align-items:flex-start}
+.check input{margin-top:6px}
+.themebtn{margin-top:18px;font-size:12px;border:1px solid var(--border);background:var(--surface);color:var(--ink-2);border-radius:6px;padding:3px 8px;cursor:pointer}
+@media (max-width:900px){
+  .layout{display:block}
+  nav.toc{position:static;height:auto;border-right:0;border-bottom:1px solid var(--border);padding:14px 16px}
+  nav.toc .links{display:flex;flex-wrap:wrap;gap:2px}
+  nav.toc .grp{display:none}
+  main{padding:20px 16px 60px}
+  .cols{grid-template-columns:1fr}
+  h1{font-size:24px}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="toc">
+  <div class="brand">Local Inference Cloud</div>
+  <div class="links">
+  <div class="grp">准备</div>
+  <a href="#overview">概览与边界</a>
+  <a href="#arch">架构 · 对应真实云</a>
+  <a href="#ops">怎么连、怎么用</a>
+  <div class="grp">场景演练</div>
+  <a href="#s0">S0 集群与 GPU 验收</a>
+  <a href="#s1">S1 单 worker 与冷启动</a>
+  <a href="#s2">S2 Workload 基线</a>
+  <a href="#s3">S3 Router A/B</a>
+  <a href="#s4">S4 过载与准入</a>
+  <a href="#s5">S5 长 prompt 分池</a>
+  <a href="#s6">S6 灰度发布坏配置</a>
+  <a href="#s7">S7 Pod 删除与引擎崩溃</a>
+  <a href="#s8">S8 自动扩缩</a>
+  <a href="#s9">S9 GPU 调度与时间片</a>
+  <a href="#s10">S10 异构放置模拟</a>
+  <div class="grp">复盘</div>
+  <a href="#gotchas">搭建中踩到的 12 个坑</a>
+  <a href="#promql">指标与 PromQL</a>
+  <a href="#story">面试讲法</a>
+  <a href="#files">文件地图</a>
+  </div>
+  <button class="themebtn" id="themebtn" type="button">切换深色/浅色</button>
+  <p style="font-size:12px;margin-top:14px"><a href="evolution-lab.html">进阶篇：Evolution Lab E1–E10 →</a></p>
+</nav>
+
+<main>
+<section id="overview">
+  <h1>Local Inference Cloud：在 latte 上把 playbook 第 9 节跑一遍</h1>
+  <p class="lead">一台 RTX 5090 上的小型推理云：Kubernetes（k3d）、容器镜像仓库、Traefik 网关、自己写的 router、vLLM worker 池、Prometheus/Grafana、KEDA 自动扩缩。下面 11 个场景都在这套环境上真的跑过，表里的数字是 2026-12-03 的实测结果，不是估算。</p>
+  <div class="pills">
+    <span class="pill">k3s v1.35.5 in k3d 5.9</span><span class="pill">NVIDIA device plugin 0.20.2 · time-slicing ×4</span>
+    <span class="pill">vLLM 0.34.0 (CUDA 13.0)</span><span class="pill">Qwen3-1.7B BF16 @ 70d244cc</span>
+    <span class="pill">Traefik ingress</span><span class="pill">Prometheus 3.7 · Grafana 12.2</span><span class="pill">KEDA</span>
+    <span class="pill">代码：~/development/local-inference-cloud</span>
+  </div>
+  <div class="box note"><b>学习方式。</b>每个场景先读“问题”，自己想一下会发生什么，再按“操作”去跑，对照“实测”和“为什么”。每个场景最后有一段英文的“面试这样讲”，以及几道“继续练”的变体题。playbook 里的 Drill 编号标在场景标题旁边。</div>
+  <div class="box warn"><b>这套 lab 能证明什么、不能证明什么。</b>能：请求路径、路由策略对 cache locality 的影响、准入控制、过载失稳、灰度和回滚、优雅下线、扩缩容的控制回路和时间尺度、指标到根因的推理。不能：多卡横向扩展的绝对收益。4 个“replica”是同一张卡的时间片，它们共享 SM、显存带宽和 32 GB 显存（S9 专门量化了这一点）。所以凡是“加 replica 能多出多少算力”的结论，都不能外推到真实集群；凡是“控制面怎么反应、指标怎么联动”的结论，都可以。</div>
+</section>
+
+<section id="arch">
+  <h2>架构：每个组件对应真实云里的什么</h2>
+  <div class="diagram">
+  <svg viewBox="0 0 980 430" role="img" aria-label="架构图">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--ink-2)"/></marker></defs>
+    <style>.bx{fill:var(--surface);stroke:var(--axis);stroke-width:1.2}.gp{fill:none;stroke:var(--axis);stroke-dasharray:5 4}.t{fill:var(--ink);font-size:13px;font-weight:600}.st{fill:var(--ink-2);font-size:11px}.ln{stroke:var(--ink-2);stroke-width:1.3;fill:none;marker-end:url(#ar)}.gl{fill:var(--muted);font-size:11px}</style>
+    <rect class="gp" x="150" y="12" width="820" height="408" rx="12"/><text class="gl" x="164" y="32">latte 宿主机 · Docker · k3d 集群 "lic"</text>
+    <rect class="gp" x="170" y="44" width="300" height="364" rx="10"/><text class="gl" x="184" y="62">node k3d-lic-server-0 · lic.dev/pool=cpu</text>
+    <rect class="gp" x="490" y="44" width="465" height="364" rx="10"/><text class="gl" x="504" y="62">node k3d-lic-agent-0 · pool=gpu · taint nvidia.com/gpu</text>
+    <rect class="bx" x="10" y="150" width="118" height="56" rx="8"/><text class="t" x="22" y="174">loadgen / 你</text><text class="st" x="22" y="192">:8080 (ssh -L)</text>
+    <rect class="bx" x="190" y="80" width="260" height="52" rx="8"/><text class="t" x="204" y="102">Traefik ingress = 网关</text><text class="st" x="204" y="120">/v1 · /admin · /grafana · /prometheus</text>
+    <rect class="bx" x="190" y="152" width="260" height="66" rx="8"/><text class="t" x="204" y="174">lic-router（自己写的）</text><text class="st" x="204" y="192">策略 · 准入 · SSE 转发 · 重试</text><text class="st" x="204" y="208">从 EndpointSlice 发现 Ready 的 pod</text>
+    <rect class="bx" x="190" y="238" width="125" height="52" rx="8"/><text class="t" x="202" y="260">Prometheus</text><text class="st" x="202" y="278">按注解抓 pod</text>
+    <rect class="bx" x="325" y="238" width="125" height="52" rx="8"/><text class="t" x="337" y="260">Grafana</text><text class="st" x="337" y="278">14 个面板</text>
+    <rect class="bx" x="190" y="310" width="260" height="52" rx="8"/><text class="t" x="204" y="332">KEDA → HPA</text><text class="st" x="204" y="350">按 waiting 请求数扩缩 vllm-interactive</text>
+    <rect class="bx" x="510" y="80" width="200" height="66" rx="8"/><text class="t" x="522" y="102">vllm-interactive ×N</text><text class="st" x="522" y="120">Deployment · track=stable</text><text class="st" x="522" y="136">KV 2.5 GiB = 23,360 tokens</text>
+    <rect class="bx" x="730" y="80" width="205" height="66" rx="8"/><text class="t" x="742" y="102">vllm-long ×1（S5）</text><text class="st" x="742" y="120">max-model-len 16K</text><text class="st" x="742" y="136">KV 4 GiB</text>
+    <rect class="bx" x="510" y="166" width="200" height="52" rx="8"/><text class="t" x="522" y="188">canary（S6）</text><text class="st" x="522" y="206">track=canary，同一个 Service</text>
+    <rect class="bx" x="730" y="166" width="205" height="52" rx="8"/><text class="t" x="742" y="188">gpu-exporter</text><text class="st" x="742" y="206">nvidia-smi，整卡视角</text>
+    <rect class="bx" x="510" y="238" width="425" height="58" rx="8"/><text class="t" x="522" y="260">NVIDIA device plugin · time-slicing replicas=4</text><text class="st" x="522" y="280">1 张 RTX 5090 → nvidia.com/gpu: 4（共享，不隔离）</text>
+    <rect class="bx" x="510" y="316" width="200" height="52" rx="8"/><text class="t" x="522" y="338">/models/hf（hostPath）</text><text class="st" x="522" y="356">节点本地模型缓存</text>
+    <rect class="bx" x="730" y="316" width="205" height="52" rx="8"/><text class="t" x="742" y="338">lic-registry :5050</text><text class="st" x="742" y="356">私有镜像仓库</text>
+    <path class="ln" d="M128,178 C150,178 160,106 188,106"/>
+    <path class="ln" d="M320,132 L320,150"/>
+    <path class="ln" d="M450,176 C480,176 480,113 508,113"/>
+    <path class="ln" d="M450,166 C478,166 478,70 560,70 L820,70 C832,70 832,72 832,78"/>
+    <path class="ln" d="M450,200 L508,196"/>
+    <path class="ln" d="M450,336 L480,336 C494,336 498,326 498,312 L498,142 C498,132 502,128 508,128"/>
+  </svg>
+  </div>
+  <table>
+    <tr><th>这里</th><th>真实云里对应</th><th>差别要心里有数</th></tr>
+    <tr><td>k3d node（Docker 容器）</td><td>VM / 裸金属节点，节点池</td><td>节点“扩容”在这里做不了；真实云里由 Karpenter / Cluster Autoscaler 加 GPU 节点，分钟级。</td></tr>
+    <tr><td>Traefik Ingress</td><td>API Gateway、ALB、Envoy、Gateway API</td><td>认证、限流、租户配额一般在这层；这里只做路由。</td></tr>
+    <tr><td>lic-router</td><td>llm-d Endpoint Picker、Dynamo router、SGLang router、vLLM production-stack router</td><td>它的 prefix index 是“预测”，不是引擎的真实 KV 事件（进阶题见 S3）。</td></tr>
+    <tr><td>EndpointSlice 发现</td><td>同上（llm-d 的 EPP 也是这样拿到 pod 列表）</td><td>只有 readinessProbe 通过的 pod 才会出现，所以 readiness 的定义直接决定流量何时进来（S1、S6）。</td></tr>
+    <tr><td>device plugin + time-slicing</td><td>整卡分配、MIG、MPS、DRA</td><td>time-slicing 不隔离显存和算力，MIG 才是硬隔离（S9）。</td></tr>
+    <tr><td>hostPath 模型缓存</td><td>节点 NVMe 预热缓存、PVC、对象存储 + 流式加载</td><td>这里权重加载只要 3.7 s；真实大模型从远端拉权重往往是冷启动大头。</td></tr>
+    <tr><td>KEDA on Prometheus</td><td>KEDA / HPA + 自定义指标、Dynamo planner</td><td>控制回路一样；但这里加 replica 不加算力（S8）。</td></tr>
+  </table>
+</section>
+
+<section id="ops">
+  <h2>怎么连、怎么用</h2>
+  <h3>从 Mac 打开</h3>
+<pre><code>ssh -N -L 8080:127.0.0.1:8080 latte      <span class="c"># 保持这个终端开着</span>
+open http://localhost:8080/grafana        <span class="c"># 仪表盘 "Local Inference Cloud"</span>
+open http://localhost:8080/prometheus
+curl -s localhost:8080/v1/models</code></pre>
+  <h3>在 latte 上的日常命令</h3>
+<pre><code>cd ~/local-inference-cloud
+bin/lic status                     <span class="c"># 节点、GPU 槽位、pod、显存</span>
+bin/lic state                      <span class="c"># router 视角：策略、准入、每个 worker 的 in-flight</span>
+bin/lic policy cache_load          <span class="c"># 在线切策略，不重启</span>
+bin/lic set '{"admission":{"max_inflight_per_worker":32,"max_queue":64,"queue_timeout_s":2}}'
+bin/lic baseline                   <span class="c"># router 回到 rr、无准入、无 long pool</span>
+bin/lic load W1 --rate 16 --duration 30 --out results/x.jsonl --tag mytest
+bin/lic summary results/x.jsonl --per-worker
+bin/lic prom 'sum by (pod) (vllm:kv_cache_usage_perc)'</code></pre>
+  <h3>Workload 列表（loadgen/loadgen.py）</h3>
+  <table>
+    <tr><th>名字</th><th>形状</th><th>用在</th></tr>
+    <tr><td>W1</td><td>256 in / 128 out，短对话</td><td>S2 S4 S6 S9</td></tr>
+    <tr><td>W2</td><td>1K / 4K / 7K in，32 out</td><td>S2 prefill</td></tr>
+    <tr><td>W3</td><td>128 in / 1024 out，decode 为主</td><td>S2 S7</td></tr>
+    <tr><td>W4 / W4L</td><td>多轮 agent 会话，共享 system prompt，历史逐轮变长</td><td>S3</td></tr>
+    <tr><td>HOT</td><td>所有请求共用一个 2K system prompt</td><td>S3 热点</td></tr>
+    <tr><td>W5</td><td>512 in / 128 out，可加 <code>--burst start,len,mult</code></td><td>S8</td></tr>
+    <tr><td>W6</td><td>90% 短对话 + 10% 6K 文档</td><td>S5</td></tr>
+    <tr><td>BATCH</td><td>6K in / 256 out，<code>x-priority: batch</code></td><td>S5 练习</td></tr>
+  </table>
+  <p>到达方式：<code>--rate</code> 是开环泊松到达（服务慢了客户端不会等，这才看得到过载）；<code>--concurrency</code> 是闭环用户。所有请求都 <code>ignore_eos</code>，所以一个完整回答的 token 数等于 <code>max_tokens</code>，少了就是被截断（S7 靠这个发现问题）。goodput 默认 SLO：TTFT ≤ 1 s 且 TPOT ≤ 50 ms。</p>
+  <div class="box warn"><b>和 llama-swap 共用这张卡。</b>latte 上的 Slack bot（qwen3.8 等）通过 llama-swap 按需加载模型，需要接近整张卡。练习前后用 <code>bin/lic gpu-off</code> 把 vLLM 缩到 0（会先暂停 KEDA），用 <code>bin/lic gpu-on</code> 恢复。<code>bin/lic down</code> 删除整个集群，<code>bin/lic up</code> 从零重建（大约 10 分钟，主要是推 10 GB 的 vLLM 镜像）。</div>
+</section>
+
+<h2 id="scenarios">场景演练</h2>
+
+<!-- ============ S0 ============ -->
+<section class="scn" id="s0">
+<header><h3>S0 · 集群与 GPU 验收</h3><span class="tag">Phase 0</span></header>
+<p class="q">问题：容器里能看到 GPU，不代表 Kubernetes 能把 GPU 分给 pod。中间隔着哪几层？每一层怎么验证？</p>
+<h4>操作</h4>
+<pre><code>bin/lic up
+kubectl get nodes -L lic.dev/pool
+kubectl get runtimeclass nvidia
+kubectl get node k3d-lic-agent-0 -o jsonpath='{.status.allocatable}'
+kubectl apply -f deploy/gpu/gpu-smoke-pod.yaml &amp;&amp; sleep 10 &amp;&amp; kubectl -n lic logs gpu-smoke
+kubectl -n lic delete pod gpu-smoke</code></pre>
+<h4>实测</h4>
+<table>
+<tr><th>层</th><th>验证</th><th>结果</th></tr>
+<tr><td>宿主机驱动</td><td><code>nvidia-smi</code></td><td>RTX 5090，driver 580.178，32 GB</td></tr>
+<tr><td>Docker → 节点容器</td><td>k3d <code>gpuRequest: all</code>，节点镜像里 <code>nvidia-smi -L</code></td><td>能看到 GPU</td></tr>
+<tr><td>节点 containerd → pod</td><td>节点镜像装了 nvidia-container-toolkit，k3s 启动时自动建 RuntimeClass <code>nvidia</code></td><td><code>nvidia</code> RuntimeClass 存在</td></tr>
+<tr><td>调度器</td><td>device plugin 注册 <code>nvidia.com/gpu</code></td><td>allocatable <code>nvidia.com/gpu: 4</code>（time-slicing）</td></tr>
+<tr><td>pod</td><td>gpu-smoke pod</td><td>打印出 GPU 名称和显存</td></tr>
+</table>
+<h4>为什么</h4>
+<p>GPU 要穿过四层：驱动 → 容器运行时钩子 → kubelet 的 device plugin → pod 的 resource limit。哪一层漏了，症状都不一样：没有 RuntimeClass 时 pod 能起来但看不到设备；device plugin 没调度上（本次就是：chart 的 node affinity 要求节点有 <code>nvidia.com/gpu.present=true</code> 标签）时，allocatable 里根本没有 <code>nvidia.com/gpu</code>，GPU pod 一直 Pending。</p>
+<div class="say">"Before benchmarking anything I validate the GPU path layer by layer: driver, container runtime hook, device plugin advertising the resource, and a smoke pod that actually requests it. Each layer fails with a different symptom."</div>
+</section>
+
+<!-- ============ S1 ============ -->
+<section class="scn" id="s1">
+<header><h3>S1 · 单 worker：请求路径与冷启动</h3><span class="tag">Phase 1 · Lab 1</span></header>
+<p class="q">问题：一个 vLLM pod 从被调度到能接流量要多久？时间花在哪？“Ready”是不是等于“热了”？</p>
+<h4>操作</h4>
+<pre><code>curl -s localhost:8080/v1/chat/completions -H 'content-type: application/json' -d '{
+  "model":"qwen3","messages":[{"role":"user","content":"Explain KV cache in 2 bullets."}],
+  "max_tokens":60,"chat_template_kwargs":{"enable_thinking":false}}' -i | grep -i x-lic
+<span class="c"># 响应头里有 x-lic-worker / x-lic-pool / x-lic-policy / x-lic-queue-ms</span>
+
+P=$(kubectl -n lic get pod -l track=stable -o name | head -1)
+kubectl -n lic logs $P | grep -E "Model loading took|GPU KV cache size|Graph capturing|init engine"
+kubectl -n lic get $P -o jsonpath='{range .status.conditions[*]}{.type}={.lastTransitionTime}{"\n"}{end}'</code></pre>
+<h4>实测（一个 stable pod，和另外两个 pod 同时启动）</h4>
+<table>
+<tr><th>阶段</th><th class="n">时刻</th><th class="n">耗时</th></tr>
+<tr><td>PodScheduled → 容器启动</td><td class="n">12:00:34 → :35</td><td class="n">1 s</td></tr>
+<tr><td>Python 导入、解析参数</td><td class="n">→ 12:00:42</td><td class="n">7 s</td></tr>
+<tr><td>加载权重（3.22 GiB，本地缓存）</td><td class="n">→ 12:00:57</td><td class="n">3.7 s（含等待约 15 s）</td></tr>
+<tr><td>torch.compile（命中编译缓存）</td><td class="n">→ 12:00:58</td><td class="n">0.85 s</td></tr>
+<tr><td>分配 KV：2.5 GiB = 23,360 tokens</td><td class="n">12:00:58</td><td class="n">—</td></tr>
+<tr class="hl"><td>CUDA graph capture + warmup</td><td class="n">→ 12:03:04</td><td class="n">graph 61 s，引擎 init 共 128 s</td></tr>
+<tr class="hl"><td>Ready（readinessProbe 通过）</td><td class="n">12:03:09</td><td class="n"><b>总计 155 s</b></td></tr>
+</table>
+<p>每个 pod 约占 7 GB 显存（权重 3.2 + KV 2.5 + graph/激活/CUDA context）。三个 pod 同时启动时它们在同一张卡上抢时间片，单独启动会快一些。</p>
+<h4>为什么</h4>
+<p>小模型的冷启动主要花在“让它跑得快”的准备上（graph capture、kernel warmup），不在权重。大模型则相反，权重下载和加载常常是大头。两个结论：① 自动扩容的反应时间下限就是这 155 s（S8 会看到它的后果）；② 编译缓存挂在节点 hostPath（<code>/var/lib/lic-cache/vllm</code>），第二次启动省掉了 torch.compile 的时间——这和 compiled serving 里“artifact 缓存、warm start”是同一件事。</p>
+<div class="say">"Cold start for this 1.7B model was 155 s, and almost none of it was weights: CUDA graph capture and warmup dominated. That number is the floor on autoscaler reaction time, so it drives how much headroom we keep."</div>
+<details><summary>继续练</summary>
+<ul><li>把 <code>vllm-interactive</code> 缩到 1 再扩到 2，只启动一个 pod，量冷启动时间，和三个同时启动比较。</li>
+<li>删掉节点上的编译缓存（<code>docker exec k3d-lic-agent-0 rm -rf /var/lib/lic-cache/vllm</code>）再启动，看 torch.compile 那一行变成多少。</li>
+<li>思考：readinessProbe 只查 <code>/health</code>。S6 会看到这不够，你会怎么改？</li></ul></details>
+</section>
+
+<!-- ============ S2 ============ -->
+<section class="scn" id="s2">
+<header><h3>S2 · Workload 基线：容量悬崖在哪里</h3><span class="tag">Phase 2 · Lab 2 · Drill 1</span></header>
+<p class="q">问题：2 个 replica 能承受多少 req/s？超过以后先坏的是什么：吞吐、TTFT 还是 TPOT？</p>
+<h4>操作</h4>
+<pre><code>for r in 4 16 48 96 160; do
+  bin/lic load W1 --rate $r --duration 30 --out results/s02.jsonl --tag W1-r$r --quiet
+done
+bin/lic summary results/s02.jsonl
+bin/lic load W2 --concurrency 1 --num 30 --out results/s02-shapes.jsonl --tag W2-c1
+for c in 1 16 64 128; do bin/lic load W3 --concurrency $c --duration 25 --out results/s02-shapes.jsonl --tag W3-c$c --quiet; done
+bin/lic prom 'sum by (pod) (increase(vllm:num_preemptions_total[3m]))'</code></pre>
+<h4>实测：W1 开环（2 replica，rr）</h4>
+<table>
+<tr><th class="n">offered req/s</th><th class="n">goodput req/s</th><th class="n">TTFT p50</th><th class="n">TTFT p99</th><th class="n">TPOT p50</th><th>备注</th></tr>
+<tr><td class="n">4</td><td class="n">4.7</td><td class="n">0.036 s</td><td class="n">0.050 s</td><td class="n">8 ms</td><td></td></tr>
+<tr><td class="n">16</td><td class="n">16.1</td><td class="n">0.041 s</td><td class="n">0.056 s</td><td class="n">9 ms</td><td></td></tr>
+<tr><td class="n">48</td><td class="n">43.1</td><td class="n">0.058 s</td><td class="n">0.086 s</td><td class="n">10 ms</td><td></td></tr>
+<tr class="hl"><td class="n">96</td><td class="n good">59.1</td><td class="n">0.221 s</td><td class="n">0.858 s</td><td class="n">15 ms</td><td>膝点附近，SLO 仍 100% 达成</td></tr>
+<tr><td class="n">160</td><td class="n bad">5.0</td><td class="n">10.2 s</td><td class="n">25.1 s</td><td class="n">14 ms</td><td>KV 100%，约 500 次 preemption，waiting 150+</td></tr>
+</table>
+<h4>实测：请求形状</h4>
+<div class="cols">
+<table>
+<tr><th>W2 prompt</th><th class="n">TTFT 中位数</th></tr>
+<tr><td>~1K tokens</td><td class="n">36 ms</td></tr><tr><td>~4.1K</td><td class="n">110 ms</td></tr><tr><td>~7K</td><td class="n">186 ms</td></tr>
+</table>
+<table>
+<tr><th>W3 并发</th><th class="n">out tok/s</th><th class="n">TPOT p50</th><th class="n">TTFT p99</th></tr>
+<tr><td>1</td><td class="n">321</td><td class="n">3 ms</td><td class="n">0.03 s</td></tr>
+<tr><td>16</td><td class="n">1,833</td><td class="n">9 ms</td><td class="n">0.09 s</td></tr>
+<tr><td>64</td><td class="n">4,888</td><td class="n">10 ms</td><td class="n">0.50 s</td></tr>
+<tr class="hl"><td>128</td><td class="n">5,365</td><td class="n">15 ms</td><td class="n bad">11.0 s</td></tr>
+</table>
+</div>
+<h4>为什么</h4>
+<ul>
+<li><b>先坏的是 TTFT，不是 TPOT。</b>160 req/s 时 TPOT 只从 10 ms 到 14 ms，TTFT p99 却到了 25 s。请求在排队：KV 满了（每个 replica 23,360 tokens，W1 一个请求约 400 tokens，约 58 个并发就满），新请求进不了 running 集合，已经在跑的被 preempt 后重算，浪费的算力又让队列更长——正反馈。这正是 playbook Drill 1。</li>
+<li><b>goodput 不是单调的。</b>从 96 到 160 req/s，吞吐几乎没变，goodput 从 59 掉到 5。无限排队把过载伪装成“还在服务”。</li>
+<li><b>prefill 线性、decode 靠 batch。</b>TTFT 每 1K prompt 约 25 ms；decode 从 1 到 64 并发，吞吐涨 15×，TPOT 只从 3 ms 到 10 ms——decode 是带宽受限的，batch 越大越划算，直到 KV 装不下（128 并发时 TTFT p99 跳到 11 s）。</li>
+</ul>
+<div class="box note"><b>顺带发现的两个生产问题</b>（在 160 req/s 第一次运行时）：router 容器的 fd 软上限 1024 被耗尽（“Too many open files”）；router 的 readinessProbe 在过载时超时，Traefik 把唯一的 router 摘掉，返回 502——过载变成了宕机。修法见 <a href="#gotchas">踩坑清单</a> 第 6、7 条。客户端也一样：loadgen 的 1024 fd 上限会表现为 ConnectError，而不是服务端问题。</div>
+<div class="say">"I measured the capacity curve rather than a single throughput number. Goodput peaked around 60 req/s; at 160 req/s throughput was flat but goodput collapsed to 5 req/s because the KV cache was full and preemption created a recompute feedback loop. TPOT barely moved, so a decode-kernel optimization would not have helped."</div>
+<details><summary>继续练</summary>
+<ul><li>在 96 和 160 之间再测 112、128、144，把膝点找准。</li>
+<li>Grafana 里同时看 “KV cache usage”“Running / waiting”“Preemptions”，找出它们开始变化的先后顺序。</li>
+<li>用 Little's Law（L = λW）解释：96 req/s、每个请求 1.2 s 时，系统里平均有多少请求？和 2 × 58 的 KV 容量比一比。</li></ul></details>
+</section>
+
+<!-- ============ S3 ============ -->
+<section class="scn" id="s3">
+<header><h3>S3 · Router A/B：cache locality 与负载均衡</h3><span class="tag">Phase 3 · Lab 3 · Drill 4</span></header>
+<p class="q">问题：replica 从 2 扩到 4，用 round robin 时 prefix hit rate 会怎样？哪种策略最好？“命中率最高”是不是就是“最快”？</p>
+<h4>六种策略（router/policies.py）</h4>
+<table>
+<tr><th>策略</th><th>怎么选</th><th>风险</th></tr>
+<tr><td><code>rr</code></td><td>轮询</td><td>同一会话打散到不同 worker，本地 KV 白算</td></tr>
+<tr><td><code>least</code></td><td>in-flight 请求数最少</td><td>按请求数而不是按 token 计负载</td></tr>
+<tr><td><code>p2c</code></td><td>随机抽两个，选 token 负载小的</td><td>不知道 cache</td></tr>
+<tr><td><code>session</code></td><td>rendezvous hash(session id)</td><td>热点会话 → 热点 worker；扩缩容只迁移 1/N 的会话</td></tr>
+<tr><td><code>prefix</code></td><td>预测重叠最长的 worker（链式 block hash，和 vLLM 一样）</td><td>贪心，热门前缀会把流量全吸到一台</td></tr>
+<tr><td><code>cache_load</code></td><td>cost = 未命中 prefill tokens + 在途 token 负载</td><td>权重要调；预测可能不准</td></tr>
+</table>
+<h4>操作</h4>
+<pre><code>i=21; for p in rr session prefix cache_load; do
+  bin/lic policy $p
+  bin/lic load W4L --concurrency 16 --seed $i --out results/s03.jsonl --tag $p-2rep --quiet; i=$((i+1))
+done
+<span class="c"># 每个策略用不同 --seed，system prompt 就不同，避免上一组把 cache 预热好了</span>
+kubectl -n lic scale deploy/vllm-interactive --replicas=4     <span class="c"># 若已做过 S8，先暂停 KEDA：</span>
+<span class="c"># kubectl -n lic annotate scaledobject vllm-interactive autoscaling.keda.sh/paused-replicas=4</span>
+<span class="c"># ...同样四组，tag 换成 $p-4rep</span>
+bin/lic summary results/s03.jsonl            <span class="c"># 每组最后一行是引擎侧的 prefix hit rate</span></code></pre>
+<h4>实测：W4L（48 个会话 × 8 轮，16 个同时活跃，历史长到约 4K tokens）</h4>
+<table>
+<tr><th>策略</th><th class="n">replicas</th><th class="n">prefix hit</th><th class="n">TTFT p50</th><th class="n">TTFT p99</th><th class="n">负载偏斜</th></tr>
+<tr><td>rr</td><td class="n">2</td><td class="n">37.5%</td><td class="n">0.092 s</td><td class="n">1.59 s</td><td class="n">1.00</td></tr>
+<tr><td>session</td><td class="n">2</td><td class="n">52.4%</td><td class="n">0.073 s</td><td class="n bad">1.88 s</td><td class="n">1.17</td></tr>
+<tr><td>rr</td><td class="n">4</td><td class="n">40.0%</td><td class="n">0.148 s</td><td class="n">0.45 s</td><td class="n">1.00</td></tr>
+<tr><td>session</td><td class="n">4</td><td class="n">73.2%</td><td class="n">0.105 s</td><td class="n bad">1.61 s</td><td class="n bad">1.33</td></tr>
+<tr class="hl"><td>prefix</td><td class="n">4</td><td class="n good">81.8%</td><td class="n">0.107 s</td><td class="n good">0.15 s</td><td class="n">1.00</td></tr>
+<tr><td>cache_load</td><td class="n">4</td><td class="n">63.7%</td><td class="n">0.120 s</td><td class="n">0.49 s</td><td class="n">1.03</td></tr>
+</table>
+<p>（W4，系统 prompt 占 prompt 的大头时，2 replica 上四种策略的命中率只差 68%–78%：两台都很快缓存了 system prompt，差别只在历史部分。所以 workload 的形状决定 locality 值多少钱。）</p>
+<h4>实测：HOT（所有请求共享一个 2K system prompt，60 req/s，4 replica）</h4>
+<table>
+<tr><th>策略</th><th>请求分布</th><th class="n">prefix hit</th><th class="n">TTFT p99</th><th class="n">TPOT p50</th></tr>
+<tr><td>rr</td><td>400 / 400 / 400 / 399</td><td class="n">93.2%</td><td class="n">0.20 s</td><td class="n">39 ms</td></tr>
+<tr class="hl"><td>prefix</td><td><b>1654 / 0 / 0 / 0</b></td><td class="n">93.4%</td><td class="n">0.22 s</td><td class="n good">11 ms</td></tr>
+<tr><td>cache_load</td><td>409 / 408 / 408 / 411</td><td class="n">93.3%</td><td class="n">0.23 s</td><td class="n">38 ms</td></tr>
+</table>
+<h4>为什么</h4>
+<ul>
+<li><b>Drill 4 复现了。</b>rr 在 4 replica 上只有 40% 命中，session affinity 把它拉到 73%。</li>
+<li><b>命中率高 ≠ 尾延迟低。</b>session 的命中率比 rr 高 33 个百分点，TTFT p99 却从 0.45 s 变成 1.61 s：rendezvous hash 把 16 个活跃会话不均匀地分到 4 台（最忙的一台 128 个请求，最闲的 48 个），热 worker 排队。这就是 playbook 6.2 的那句话：router 要最小化完成成本，而不是最大化命中率。</li>
+<li><b>prefix 在这里最好</b>，因为 W4L 的前缀大多是“每个会话自己的历史”，贪心匹配天然把会话钉住，而新会话按 token 负载打散，所以既命中又均衡。</li>
+<li><b>HOT 的反直觉结果要诚实解释。</b>prefix 策略把 100% 的流量送到了一台——在真实集群里这是事故，因为另外三张卡闲着。但这里四个 replica 是同一张卡的时间片：一个引擎跑一个大 batch，比四个引擎各跑小 batch、GPU 在四个进程间来回切换更高效（TPOT 11 ms 对 39 ms）。这正好说明了 lab 的边界：<b>热点的代价依赖于“replica 是否拥有独立的硬件”</b>。</li>
+<li>预测的 prefix index 不是事实：router 只记得“我把哪个前缀发到了哪里”，看不到引擎的驱逐。KV 很小时（23K tokens）预测会越来越不准。</li>
+</ul>
+<div class="say">"When we went from 2 to 4 replicas, round robin held only 40% prefix hits. Session affinity raised hits to 73% but made P99 TTFT worse, 0.45 to 1.6 s, because consistent hashing created a hot worker. A cost function that weighs uncached prefill against queued tokens is the safer default; the best policy depends on how much of the prompt is shared versus per-session."</div>
+<details><summary>继续练</summary>
+<ul><li>模拟“每个 replica 有自己的 GPU”：用 <code>bin/lic set '{"admission":{"max_inflight_per_worker":N}}'</code> 给每个 worker 加上限，找一个 N 和到达率，让 HOT 下的 prefix 策略开始排队而 cache_load 不排队。（我第一次用 N=12、60 req/s，两边都严重过载、差不多，参数要自己调。）</li>
+<li>调 <code>CacheLoad(prefill_weight=…)</code>：权重从 0（等于 p2c）到 4（接近 prefix），画命中率和 TTFT p99 的曲线。</li>
+<li>进阶：给 vLLM 加 <code>--kv-events-config</code>，订阅真实的 block 存储/驱逐事件，把 PrefixIndex 换成“精确”索引，比较预测误差。这就是 llm-d precise prefix routing 和 Dynamo KV router 的做法。</li></ul></details>
+</section>
+
+<!-- ============ S4 ============ -->
+<section class="scn" id="s4">
+<header><h3>S4 · 过载与准入控制</h3><span class="tag">Phase 4 · Lab 4 · Drill 1</span></header>
+<p class="q">问题：S2 里 160 req/s 时 goodput 掉到 5。不加机器，能不能把 goodput 保住？代价是什么？</p>
+<h4>操作</h4>
+<pre><code>bin/lic policy p2c
+<span class="c"># A：无界（对照组，短时间跑）</span>
+bin/lic set '{"admission":{"max_inflight_per_worker":0,"max_queue":0}}'
+bin/lic load W1 --rate 128 --duration 30 --out results/s04.jsonl --tag open-r128 --quiet
+<span class="c"># B：每个 worker 最多 40 个在途、router 队列最多 40、排队超过 0.5 s 就返回 503</span>
+bin/lic set '{"admission":{"max_inflight_per_worker":40,"max_queue":40,"queue_timeout_s":0.5}}'
+for r in 96 128 160 200; do bin/lic load W1 --rate $r --duration 30 --out results/s04.jsonl --tag admit-r$r --quiet; done
+bin/lic summary results/s04.jsonl</code></pre>
+<h4>实测（2 replica，W1）</h4>
+<div class="chart" id="chart-s4"></div>
+<div class="legend"><span><i style="background:var(--s1)"></i>无界队列</span><span><i style="background:var(--s2)"></i>准入控制（40 在途/worker，队列 40，超时 0.5 s）</span></div>
+<table>
+<tr><th class="n">offered</th><th class="n">无界 goodput</th><th class="n">无界 TTFT p99</th><th class="n">准入 goodput</th><th class="n">准入 TTFT p99</th><th class="n">准入拒绝 (429/503)</th><th class="n">preemption</th></tr>
+<tr><td class="n">96</td><td class="n">59.1</td><td class="n">0.86 s</td><td class="n">50.2</td><td class="n">0.74 s</td><td class="n">488 (24%)</td><td class="n">0</td></tr>
+<tr><td class="n">128</td><td class="n bad">7.9</td><td class="n bad">23.5 s</td><td class="n good">50.2</td><td class="n">0.71 s</td><td class="n">968</td><td class="n">0 vs 475</td></tr>
+<tr><td class="n">160</td><td class="n bad">5.0</td><td class="n bad">25.1 s</td><td class="n good">49.7</td><td class="n">0.84 s</td><td class="n">1,322</td><td class="n">0</td></tr>
+<tr><td class="n">200</td><td class="n bad">3.1</td><td class="n bad">41.7 s</td><td class="n good">49.5</td><td class="n">0.92 s</td><td class="n">1,703</td><td class="n">0 vs 701</td></tr>
+</table>
+<p class="q" style="font-size:12.5px">96 和 160 的无界数据来自 S2（rr 策略），其余为 p2c；同一模型、同一 replica 数。</p>
+<h4>为什么</h4>
+<ul>
+<li>准入把系统钉在膝点以下：引擎里的并发不超过 KV 能装下的量，所以 <b>preemption 为 0</b>，被接纳的请求 TTFT p99 一直低于 1 s。多出来的请求快速失败（429 / 503 + <code>Retry-After</code>），客户端可以重试、降级或换区域。</li>
+<li>上限设得太保守也有代价：96 req/s 时无界版本能 100% 达标，准入版本却拒绝了 24%。40 × 2 = 80 个在途请求，每个约 1.6 s，吞吐上限就是 80 / 1.6 ≈ 50 req/s。<b>上限应该从 KV 容量和目标延迟算出来，而不是拍脑袋。</b></li>
+<li>两种拒绝含义不同：429 = 队列满（立刻失败，客户端退避），503 = 排队超时（等过了才失败，浪费了客户端的时间）。队列越短，失败越早越便宜。</li>
+</ul>
+<div class="say">"Unbounded queues turned overload into a 40-second TTFT for everyone. With a per-worker in-flight cap and a short bounded queue, admitted requests kept P99 TTFT under one second and goodput stayed flat at about 50 req/s from 128 to 200 offered, with zero preemptions. The cap itself has to be derived from KV capacity, otherwise you reject traffic you could have served."</div>
+<details><summary>继续练</summary>
+<ul><li>把 <code>max_inflight_per_worker</code> 从 24 扫到 64，找出 goodput 最大的值；和“KV tokens ÷ 每请求 tokens”对比。</li>
+<li>用 <code>BATCH</code> workload 混入 <code>x-priority: batch</code> 的请求，设置 <code>max_batch_inflight</code>，验证批处理不会挤占在线请求（Drill 8）。</li>
+<li>恢复时间：在 200 req/s 跑 30 s 后立刻降到 20 req/s，看无界版本要多久 TTFT 才回到正常。</li></ul></details>
+</section>
+
+<!-- ============ S5 ============ -->
+<section class="scn" id="s5">
+<header><h3>S5 · 长 prompt 伤害短请求 → 按长度分池</h3><span class="tag">Drill 2 · Drill 8</span></header>
+<p class="q">问题：10% 的 6K-token 文档混进聊天流量，短请求会怎样？分池以后问题消失了还是搬家了？</p>
+<h4>操作</h4>
+<pre><code>bin/lic baseline &amp;&amp; bin/lic policy p2c
+bin/lic load W6 --rate 20 --duration 40 --out results/s05.jsonl --tag shared-pool --quiet
+kubectl apply -f deploy/workers/vllm-long.yaml &amp;&amp; kubectl -n lic rollout status deploy/vllm-long
+bin/lic set '{"long_pool":"long"}'          <span class="c"># 估算 prompt ≥ 3000 tokens 的请求走 long 池</span>
+bin/lic load W6 --rate 20 --duration 40 --out results/s05.jsonl --tag split-pools --quiet
+bin/lic summary results/s05.jsonl --class short
+bin/lic summary results/s05.jsonl --class long</code></pre>
+<h4>实测（W6，20 req/s）</h4>
+<table>
+<tr><th></th><th class="n">短请求 TTFT p50</th><th class="n">短请求 TTFT p99</th><th class="n">短请求 ITL 最大间隔 p99</th><th class="n">长请求 TTFT p50</th><th class="n">长请求 TTFT p99</th></tr>
+<tr><td>共用 interactive 池（2 replica）</td><td class="n bad">2.96 s</td><td class="n bad">6.05 s</td><td class="n">0.84 s</td><td class="n">3.05 s</td><td class="n">6.44 s</td></tr>
+<tr class="hl"><td>分池（interactive 2 + long 1）</td><td class="n good">0.060 s</td><td class="n good">0.089 s</td><td class="n good">0.071 s</td><td class="n bad">14.0 s</td><td class="n bad">21.3 s</td></tr>
+</table>
+<h4>为什么</h4>
+<ul>
+<li>每秒 2 个 6K 文档，每个在 KV 里占约 6.1K tokens、持续约 2 s，相当于持续占掉 1 个 replica 的大半 KV（23K）。短请求进不了 running 集合，只能排队；长 prefill 和 decode 混在同一轮时，正在生成的短请求 token 间隔出现 0.8 s 的尖刺。</li>
+<li>分池后短请求回到 W1 的水平（TTFT p99 0.089 s）。但长请求现在全挤在一个 replica（KV 4 GiB、<code>max-num-seqs 16</code>），TTFT p50 14 s。<b>隔离没有消灭瓶颈，只是把它移到了一个可以单独定容量、单独定 SLO 的地方。</b>这就是分池的真正价值：长文档的 SLO 可以是 30 s，聊天的不行。</li>
+</ul>
+<div class="say">"Mixing 10% long documents into chat pushed short-request P99 TTFT to 6 seconds. Routing by prompt length to a dedicated long-context pool brought it back to 90 ms. The long pool then queued, which is the point: it moves the bottleneck to a pool with its own SLO and its own capacity plan."</div>
+<details><summary>继续练</summary>
+<ul><li>给 long 池算容量：2 docs/s × 每个约 6.1K tokens × 每个服务时长 → 需要多少 KV、几个 replica？用 S10 的 planner 验证。</li>
+<li>不分池，只改引擎参数：在 interactive 池加 <code>--max-num-batched-tokens=2048</code> 或 <code>--long-prefill-token-threshold=1024</code>（需要滚动重启），看短请求的 ITL 尖刺和长请求 TTFT 怎么变化——这是“引擎内的隔离”，和“池级隔离”对比。</li>
+<li>把阈值 <code>long_prompt_tokens</code> 调到 1500，会发生什么？</li></ul></details>
+</section>
+
+<!-- ============ S6 ============ -->
+<section class="scn" id="s6">
+<header><h3>S6 · 灰度发布一个“无害的调试开关”</h3><span class="tag">Drill 3 · 变更纪律</span></header>
+<p class="q">问题：有人在新配置里留了 <code>--enforce-eager</code>。canary 能不能在影响全量之前发现？只看错误率够吗？</p>
+<h4>操作</h4>
+<pre><code>kubectl apply -f deploy/workers/vllm-canary-eager.yaml   <span class="c"># 1 个 canary pod，和 2 个 stable 共用同一个 Service</span>
+kubectl -n lic rollout status deploy/vllm-interactive-canary
+bin/lic policy rr
+bin/lic load W1 --rate 6  --duration 30 --out results/s06.jsonl --tag canary-r6  --quiet
+bin/lic load W1 --rate 36 --duration 30 --out results/s06.jsonl --tag canary-r36 --quiet
+bin/lic summary results/s06.jsonl --per-worker
+kubectl -n lic logs deploy/vllm-interactive-canary | grep -i "enforce eager"
+kubectl delete -f deploy/workers/vllm-canary-eager.yaml  <span class="c"># 回滚 = 删掉 canary</span></code></pre>
+<h4>实测（每个 pod 分到 1/3 流量）</h4>
+<table>
+<tr><th>运行</th><th>pod</th><th class="n">TTFT p50</th><th class="n">TPOT p50</th><th class="n">TPOT p99</th><th class="n">错误</th></tr>
+<tr class="hl"><td>6 req/s（canary 刚 Ready）</td><td>canary (eager)</td><td class="n bad">45.3 s</td><td class="n">15.0 ms</td><td class="n bad">188 ms</td><td class="n">0</td></tr>
+<tr><td></td><td>stable ×2</td><td class="n">0.035 s</td><td class="n">7.9 ms</td><td class="n">8.3 ms</td><td class="n">0</td></tr>
+<tr class="hl"><td>36 req/s</td><td>canary (eager)</td><td class="n">0.081 s</td><td class="n bad">22.6 ms</td><td class="n">23.9 ms</td><td class="n">0</td></tr>
+<tr><td></td><td>stable ×2</td><td class="n">0.058 s</td><td class="n">12.5 ms</td><td class="n">13.6 ms</td><td class="n">0</td></tr>
+</table>
+<p>canary 日志里的原话：<code>Enforce eager set, disabling torch.compile, CUDAGraphs, and JIT kernel warmup.</code></p>
+<h4>为什么</h4>
+<ul>
+<li><b>错误率 0，但 TPOT 翻倍。</b>没有 CUDA graph，每个 decode step 的 kernel launch 都由 CPU 一个个发，小 batch 时 host 开销占主导。只看 5xx 的 canary 门禁会放行它。</li>
+<li><b>Ready 不等于热。</b>eager 模式同时关掉了 JIT kernel warmup：readinessProbe（只查 <code>/health</code>）通过了，第一批真实请求才触发 kernel 编译，卡了约 45 s。如果是全量滚动发布，每个新 pod 上线的头一分钟都会这样。</li>
+<li>playbook 里“启动反而更快”在这里也成立：eager 的 pod 跳过了 61 s 的 graph capture。<b>启动变快本身就是一个信号。</b></li>
+</ul>
+<div class="say">"Our canary had zero errors and still failed: TPOT doubled and the first requests after Ready waited 45 seconds, because enforce-eager also disables CUDA graphs and JIT warmup. So the canary gate compares per-pod TPOT and TTFT against stable at matched load, and readiness requires a real warm-up request, not just /health."</div>
+<details><summary>继续练</summary>
+<ul><li>写一个 readiness 脚本：发一个真实的 1-token completion，成功才算 Ready。用 <code>exec</code> 探针或 sidecar 实现，重跑 6 req/s 那组，确认 45 s 的卡顿消失。</li>
+<li>把 canary 门禁写成 PromQL：<code>histogram_quantile(0.5, sum by (le, track) (rate(vllm:inter_token_latency_seconds_bucket[2m])))</code>，canary / stable &gt; 1.2 就回滚。</li>
+<li>用 <code>kubectl -n lic set image</code> 或改参数做一次完整的滚动发布，然后 <code>kubectl -n lic rollout undo deploy/vllm-interactive</code>，记录整个过程用了多久（maxSurge 1 需要一个空闲 GPU 槽位）。</li></ul></details>
+</section>
+
+<!-- ============ S7 ============ -->
+<section class="scn" id="s7">
+<header><h3>S7 · Pod 删除与引擎崩溃</h3><span class="tag">可靠性 · 发布与故障</span></header>
+<p class="q">问题：滚动发布或缩容时删掉一个 pod，正在生成的流会怎样？HTTP 状态码能看出来吗？引擎崩溃又有什么不同？</p>
+<h4>操作</h4>
+<pre><code>bin/lic policy p2c
+<span class="c"># 发布/缩容：优雅删除</span>
+(bin/lic load W3 --rate 4 --duration 60 --out results/s07.jsonl --tag delete --quiet &amp;)
+sleep 20; kubectl -n lic delete $(kubectl -n lic get pod -l track=stable -o name | head -1) --wait=false
+<span class="c"># 崩溃：杀掉引擎进程，模拟 GPU Xid / OOM</span>
+(bin/lic load W3 --rate 4 --duration 60 --out results/s07.jsonl --tag crash --quiet &amp;)
+sleep 20; kubectl -n lic exec $(kubectl -n lic get pod -l track=stable -o name | head -1) -- pkill -9 -f EngineCore
+sleep 60; bin/lic summary results/s07.jsonl</code></pre>
+<p>要复现“修复前”，把 <code>deploy/workers/vllm-interactive.yaml</code> 里的 <code>--shutdown-timeout=30</code> 和 <code>preStop</code> 去掉再 apply。</p>
+<h4>实测（W3：每个请求 1024 个输出 token，约 4–10 s）</h4>
+<table>
+<tr><th>情形</th><th class="n">HTTP 200</th><th class="n">其中被截断</th><th class="n">其它错误</th><th>说明</th></tr>
+<tr><td>删除 pod，默认配置</td><td class="n">248 / 248</td><td class="n bad">20</td><td class="n">0</td><td>状态码全是 200</td></tr>
+<tr class="hl"><td>删除 pod，preStop 5 s + <code>--shutdown-timeout=30</code></td><td class="n">248 / 248</td><td class="n good">0</td><td class="n">0</td><td>TTFT p99 0.19 → 2.6 s（剩一个 replica 时排队）</td></tr>
+<tr><td>引擎崩溃</td><td class="n">247</td><td class="n bad">21</td><td class="n">1 × 500</td><td>router 对连接错误重试了 1 次；容器自重启，又是约 2.5 min 冷启动</td></tr>
+</table>
+<h4>为什么</h4>
+<ul>
+<li>vLLM 0.34 的 <code>--shutdown-timeout</code> 默认 0：收到 SIGTERM 就中止所有在途请求。SSE 已经发出了 200 的响应头，所以客户端看到的是一个提前结束的流——<b>在状态码监控里是隐形的</b>。loadgen 能发现它，是因为请求用了 <code>ignore_eos</code>，token 数少于 <code>max_tokens</code> 就是被截断。生产里要靠 <code>finish_reason</code> 和流是否有 <code>[DONE]</code> 来统计。</li>
+<li>删除 pod 时，“从 EndpointSlice 摘除”和“发 SIGTERM”是同时发生的。preStop 的 5 s 让 router（每 2 s 刷新一次）先停止派新请求；<code>--shutdown-timeout</code> 让已有的流跑完；<code>terminationGracePeriodSeconds: 45</code> 要大于两者之和。</li>
+<li>崩溃没有优雅可言：在途请求必丢。能做的是：router 对“还没发出任何字节”的请求重试（本次就有一次），客户端对中断的流重试，以及常备 N+1 的余量——因为补回这个 replica 要 155 s。</li>
+</ul>
+<div class="say">"Deleting a vLLM pod during a rollout silently truncated 20 streams: all HTTP 200, because the default shutdown timeout aborts in-flight requests. A preStop delay plus a drain timeout brought that to zero. A hard engine crash can't be drained, so we retry requests that haven't streamed yet and keep N+1 headroom sized to the 2.5-minute cold start."</div>
+<details><summary>继续练</summary>
+<ul><li>在 Grafana 上加一个“截断率”面板：需要引擎或 router 暴露 <code>finish_reason</code> 计数——给 router 加这个指标是个好练习（解析 SSE 最后一个 chunk）。</li>
+<li>把 router 的 <code>discovery_interval_s</code> 改成 10 s，再把 preStop 缩到 1 s，看截断是否回来。</li>
+<li>做一次完整的滚动发布（改一个无害参数），统计发布期间的截断数和 TTFT p99。</li></ul></details>
+</section>
+
+<!-- ============ S8 ============ -->
+<section class="scn" id="s8">
+<header><h3>S8 · 自动扩缩：控制回路有多快</h3><span class="tag">容量规划 · Drill 1 长期方案</span></header>
+<p class="q">问题：流量突然变成 3–4 倍，KEDA 多久能把 replica 加上来？加上来之前这段时间怎么办？</p>
+<h4>操作</h4>
+<pre><code>helm repo add kedacore https://kedacore.github.io/charts
+helm upgrade --install keda kedacore/keda -n keda --create-namespace --set nodeSelector."lic\.dev/pool"=cpu
+kubectl apply -f deploy/autoscale/keda-scaledobject.yaml   <span class="c"># min 1，max 3，目标：每 replica 8 个 waiting</span>
+bin/lic set '{"long_pool":"long","policy":"p2c","admission":{"max_inflight_per_worker":48,"max_queue":64,"queue_timeout_s":2}}'
+bin/lic load W5 --rate 20 --burst 30,240,3 --duration 330 --out results/s08.jsonl --tag keda --quiet
+kubectl -n lic get events --field-selector involvedObject.kind=HorizontalPodAutoscaler</code></pre>
+<h4>实测：时间线（基线 20 req/s，第 30 s 起 4 分钟 60 req/s）</h4>
+<div class="chart" id="chart-s8"></div>
+<div class="legend"><span><i style="background:var(--s1)"></i>每 30 s 窗口的 goodput (req/s)</span><span><i style="background:var(--s2)"></i>Ready replicas ×10</span></div>
+<table>
+<tr><th>时刻</th><th>事件</th></tr>
+<tr><td class="n">30 s</td><td>突发开始，router 队列 + 引擎 waiting 升到 60–75</td></tr>
+<tr><td class="n">41 s</td><td>HPA 决定扩到 3（反应时间 11 s）</td></tr>
+<tr class="hl"><td class="n">204–209 s</td><td>两个新 pod Ready（冷启动约 165 s，突发已过去 74%）</td></tr>
+<tr><td class="n">210–270 s</td><td>3 个 replica 都在，TTFT p50 仍约 2.3 s，goodput 没有提升</td></tr>
+<tr><td class="n">270 s</td><td>突发结束，goodput 回到 20 req/s</td></tr>
+</table>
+<p>整卡 GPU 利用率在突发期间平均 89%；interactive 池的生成速度 1 个 replica 时约 4.8K tok/s，3 个 replica 时约 4.6K tok/s。</p>
+<div class="box warn"><b>第一次运行没开准入，结果是全面宕机。</b>4 倍突发下 router 同时挂着几千个流，单线程 event loop 太忙，readinessProbe 超时，Traefik 摘掉了唯一的 router，返回 “no available server” 约 3 分钟——那段时间后端其实已经空了（waiting 0），但没有一个请求能成功。最后：11,516 个请求里 3,514 个 503、2,277 个客户端超时、969 个截断。修法：router 不再用 readinessProbe 判断过载（只用 startup + 宽松的 liveness），并且准入控制常开。</div>
+<h4>为什么</h4>
+<ul>
+<li><b>反应式扩容的下限 = 决策延迟 + 冷启动。</b>这里是 11 s + 165 s。比这短的突发，扩容永远赶不上；能保护 SLO 的只有预留余量和准入控制。</li>
+<li><b>这张卡已经饱和了</b>（89% 利用率，token 速度不变）。新 replica 带来了更多 KV，但没有更多算力；它们的 graph capture 甚至还在突发期间和正在服务的引擎抢 GPU。真实集群里每个 replica 带一张卡，这一步才会提升 goodput。</li>
+<li>阈值选的是“waiting 请求数”，不是 GPU 利用率：KV 满时 SM 利用率可以很普通，而排队已经很长。</li>
+<li>GitOps 的坑：manifest 里写着 <code>replicas: 2</code>，每次 <code>kubectl apply</code> 都会和 HPA 抢（本次 <code>lic up</code> 把它改回 2，KEDA 又缩回 1）。由 HPA 管的 Deployment，manifest 里不应该写 replicas。</li>
+<li>preemption 1,812 次：每个 worker 48 个在途超过了 W5 的 KV 容量（512+128 tokens × 48 ≈ 31K &gt; 23K）。准入上限要按 workload 算，S4 的 40 对 W1 合适，对 W5 不合适。</li>
+</ul>
+<div class="say">"Autoscaling reacted in 11 seconds but capacity arrived after 165 seconds of cold start, three quarters of the way through a four-minute burst. So autoscaling handles sustained shifts, not bursts; bursts are absorbed by headroom and shed by admission control. Without admission, the same burst took down our only router through a failing readiness probe, which is why overload handling must not depend on health checks."</div>
+<details><summary>继续练</summary>
+<ul><li>把准入上限改成按 W5 计算的值（KV 23,360 ÷ 640 ≈ 36），重跑，看 preemption 是否归零、TTFT 是否下降。</li>
+<li>把阈值从 8 改到 2 或 32，观察“过早扩容浪费”和“扩容太晚”的取舍。</li>
+<li>研究 vLLM 的 sleep mode（<code>vllm:engine_sleep_state</code> 指标已存在）：保留一个“睡着的”热备 replica，能把 165 s 缩到多少？</li></ul></details>
+</section>
+
+<!-- ============ S9 ============ -->
+<section class="scn" id="s9">
+<header><h3>S9 · GPU 调度与时间片：4 个“GPU”到底是什么</h3><span class="tag">Phase 3 约束 · 9.4</span></header>
+<p class="q">问题：<code>nvidia.com/gpu: 4</code> 给了你什么、没给你什么？为什么 S3、S8 的扩容在这里不加算力？</p>
+<h4>操作</h4>
+<pre><code>kubectl describe node k3d-lic-agent-0 | grep -A8 "Allocated resources"
+kubectl apply -f deploy/gpu/gpu-smoke-pod.yaml         <span class="c"># 4 个槽都占满时</span>
+kubectl -n lic describe pod gpu-smoke | tail -3        <span class="c"># Insufficient nvidia.com/gpu</span>
+<span class="c"># 同一负载，2 个和 4 个 replica 对比</span>
+bin/lic load W1 --rate 48 --duration 30 --out results/s09.jsonl --tag W1-r48-4rep</code></pre>
+<h4>实测</h4>
+<table>
+<tr><th>观察</th><th>结果</th></tr>
+<tr><td>4 个槽都被占用时新建 GPU pod</td><td><code>0/2 nodes are available: 2 Insufficient nvidia.com/gpu</code>，Pending，直到有槽位释放</td></tr>
+<tr><td>pod 里看到的显存</td><td>15,392 / 32,607 MiB 已用——是别的 pod 用的，<b>没有隔离</b></td></tr>
+<tr><td>W1 48 req/s，2 replica vs 4 replica</td><td>TPOT p50 <b>10 ms → 20 ms</b>，吞吐 43 → 40 req/s</td></tr>
+<tr><td>HOT，1 台吃满 vs 4 台均分（S3）</td><td>TPOT 11 ms vs 39 ms</td></tr>
+<tr><td>vLLM 显存参数</td><td>同一张卡上起多个引擎，必须同时设 <code>--kv-cache-memory-bytes</code> 和较小的 <code>--gpu-memory-utilization</code>（见踩坑 3、4）</td></tr>
+</table>
+<h4>为什么</h4>
+<p>time-slicing 只是让调度器以为有 4 张卡。GPU 在多个进程的 context 之间轮转，每个引擎的 batch 变小、切换有开销，结果是同样的负载分到更多 replica 上反而更慢。真实集群用整卡、MIG（硬切分显存和 SM）或 MPS（共享 SM、并发执行）。显存方面，没有任何东西阻止一个 pod 把别人的显存吃掉——vLLM 的显存参数只是它自己的预算，不是隔离。</p>
+<div class="say">"Time-slicing gave the scheduler four GPUs but the workload one: TPOT doubled when the same traffic was split across four replicas instead of two. That is why I treat the single-GPU lab as a control-plane testbed and never extrapolate scale-out gains from it."</div>
+<details><summary>继续练</summary>
+<ul><li>把 device plugin 的 replicas 改成 2（<code>deploy/gpu/device-plugin-values.yaml</code> 后 <code>helm upgrade</code>），看 KEDA 的 maxReplicaCount 和 long 池怎么一起排。</li>
+<li>只开 1 个 interactive replica，跑 W1 48 req/s，补齐 1 → 2 → 4 replica 的 TPOT 曲线。</li></ul></details>
+</section>
+
+<!-- ============ S10 ============ -->
+<section class="scn" id="s10">
+<header><h3>S10 · Compiler-aware 异构放置模拟器</h3><span class="tag">Phase 6 · Drill 9 · Drill 10 · 8.4</span></header>
+<p class="q">问题：一个更快的 GPU、一个大 batch 便宜但小 batch 不行的 ASIC、一张实测的 5090，每类请求应该放哪？“最快”和“最便宜”差多少？流量规模会改变答案吗？</p>
+<h4>操作</h4>
+<pre><code>bin/lic plan --sweep           <span class="c"># planner/profiles.yaml：5090 一行是实测，另外两行明确标注为 synthetic</span></code></pre>
+<h4>模型（planner/placement.py）</h4>
+<ul>
+<li>5090 的曲线来自 S2：TTFT ≈ 10 ms + 25 ms/1K prompt；TPOT 3 / 9 / 10 ms @ 1 / 16 / 64 并发；KV 23,360 tokens。</li>
+<li>每个（请求类，硬件）组合：上下文放得下、batch 在 artifact 支持范围内、TTFT/TPOT 满足该类 SLO 才可行。</li>
+<li><b>Little's Law</b>：该类实际提供的并发 L = 到达率 × E2E。replica 数 = ceil(L ÷ (batch × (1 − 30% 余量)))，且每个池至少 1 台。大 batch 只有在流量填得满时才便宜。</li>
+</ul>
+<h4>实测输出（40 req/s，四类流量）</h4>
+<table>
+<tr><th>策略</th><th>放置</th><th class="n">车队成本</th></tr>
+<tr><td>latency-first</td><td>全部放 fast-gpu，batch 1</td><td class="n bad">$132.30/h</td></tr>
+<tr><td>cost-first（不管 SLO）</td><td>interactive / agent / batch → asic，long_ctx → fast-gpu</td><td class="n">$10.80/h</td></tr>
+<tr class="hl"><td>slo-constrained</td><td>同上（每类都满足 SLO）</td><td class="n good">$10.80/h</td></tr>
+</table>
+<table>
+<tr><th class="n">流量</th><th class="n">SLO 约束下的成本</th><th class="n">每 req/s 成本</th><th>interactive 放在</th></tr>
+<tr class="hl"><td class="n">2 req/s</td><td class="n">$4.40/h</td><td class="n bad">$2.20</td><td>rtx5090（ASIC 至少 1 台，填不满）</td></tr>
+<tr><td class="n">10</td><td class="n">$4.80/h</td><td class="n">$0.48</td><td>asic</td></tr>
+<tr><td class="n">40</td><td class="n">$10.80/h</td><td class="n">$0.27</td><td>asic</td></tr>
+<tr><td class="n">1000</td><td class="n">$206.10/h</td><td class="n good">$0.21</td><td>asic</td></tr>
+</table>
+<p>fast-gpu 价格降到 $1.05–1.58/h 时，agent_turn 会从 asic 移到 fast-gpu；价格再高也不会让 long_ctx 离开 fast-gpu（只有它放得下 60K 上下文）。</p>
+<h4>为什么</h4>
+<ul>
+<li><b>“最快”比“满足 SLO 的最便宜”贵 12 倍。</b>SLO 是约束，不是目标。</li>
+<li><b>容量碎片化（Drill 10）</b>：低流量时，大 batch 芯片的单 token 成本优势被“至少 1 台、填不满”吃掉，每 req/s 成本比大流量时高 10 倍，最优放置也随之改变。新硬件的 benchmark 再好看，fleet 里也可能更贵。</li>
+<li><b>Compiler 的视角（Drill 9）</b>：编译器把某个 shape 的 kernel 做快，只有当这个 shape 在流量里占比高、而且它在端到端时间里占比高时才值钱。把 5090 的 TPOT 改快 30% 再跑一次——interactive 的放置变不变？这就是“按流量加权分配 compile budget”。</li>
+<li>第一版模型犯过一个错误：默认每个池的 batch 都是满的，结果 ASIC 在所有地方都赢。加上 Little's Law 和“至少 1 台”之后结论才合理。面试里主动讲这个，比只讲结论更有说服力。</li>
+</ul>
+<div class="say">"I built a small placement planner on top of the measured 5090 profile plus two clearly synthetic targets. The fastest plan cost twelve times the SLO-constrained one, and at low traffic the big-batch accelerator lost its advantage because a pool can't run less than one replica. That is the heterogeneous-fleet problem in miniature: route by request class, price by goodput per dollar, keep the API model ID the same."</div>
+<details><summary>继续练</summary>
+<ul><li>在 profiles 里加 <code>cold_start_s</code> 的成本：突发需要的额外 replica × 冷启动时长，ASIC 的 900 s 会怎样改变结论？</li>
+<li>把排队延迟加进 TTFT（例如 M/M/c 近似），让 latency-first 不再是“batch 1”。</li>
+<li>做 Amdahl 练习：kernel 占端到端 45%、编译器提速 2×，端到端只快 1.29×。用 S2 的 W2/W3 数据估算 5090 上 kernel 占比。</li></ul></details>
+</section>
+
+<section id="gotchas">
+<h2>搭建中真实踩到的 12 个坑</h2>
+<p>这些都是今天在 latte 上实际遇到、并在代码或 manifest 里留了注释的问题。面试时它们比教科书知识更有说服力。</p>
+<table>
+<tr><th>#</th><th>现象</th><th>根因</th><th>修法</th></tr>
+<tr><td>1</td><td>构建 GPU 版 k3s 节点镜像：<code>cannot copy to non-directory …/bin</code></td><td>Ubuntu 24.04 的 <code>/bin</code> 是指向 <code>/usr/bin</code> 的符号链接，k3s 需要真实的 <code>/bin</code></td><td><code>RUN rm /bin &amp;&amp; mkdir /bin</code> 后再复制 k3s 的 <code>/bin</code></td></tr>
+<tr><td>2</td><td>device plugin 装好了，没有任何 pod</td><td>chart 的 node affinity 要求 <code>nvidia.com/gpu.present=true</code> 等标签（通常由 GPU Feature Discovery 打）</td><td>k3d 配置里给 GPU 节点加这个标签</td></tr>
+<tr><td>3</td><td>两个 vLLM 同时启动：<code>Available KV cache memory: -0.94 GiB</code></td><td>显存 profiling 用的是整卡的空闲量变化，同时启动的邻居的分配被算到了自己头上</td><td>同卡多实例用 <code>--kv-cache-memory-bytes</code> 固定 KV 大小</td></tr>
+<tr><td>4</td><td>固定了 KV 还是起不来：<code>Free memory … less than desired GPU memory utilization (0.92)</code></td><td>启动检查仍要求空闲显存 ≥ <code>gpu-memory-utilization</code> × 整卡，默认 0.92</td><td>同时设 <code>--gpu-memory-utilization=0.15</code></td></tr>
+<tr><td>5</td><td><code>Decimals are not allowed with binary suffixes like G</code></td><td><code>2.5G</code> 里大写后缀是二进制单位</td><td><code>2560M</code>（2560 MiB）</td></tr>
+<tr><td>6</td><td>router：<code>Too many open files</code></td><td>容器 nofile 软上限 1024；每个流占两个 socket</td><td>启动时把软上限提到硬上限（router 和 loadgen 都要）</td></tr>
+<tr><td>7</td><td>过载时 Traefik 返回 502 / “no available server”</td><td>readinessProbe 和代理共用 event loop，过载时超时，唯一的 router 被摘除</td><td>router 只用 startup + 宽松 liveness；过载交给准入控制</td></tr>
+<tr><td>8</td><td>canary 没报错，TPOT 翻倍，首批请求卡 45 s</td><td><code>--enforce-eager</code> 关掉了 CUDA graph 和 JIT kernel warmup；<code>/health</code> 不代表热了</td><td>canary 按 pod 比较延迟；readiness 用真实请求预热</td></tr>
+<tr><td>9</td><td>删除 pod：20 个流被截断，状态码全是 200</td><td><code>--shutdown-timeout</code> 默认 0，SIGTERM 直接中止</td><td>preStop sleep 5 s + <code>--shutdown-timeout=30</code> + 宽限期 45 s</td></tr>
+<tr><td>10</td><td>stable 和 canary 的 Deployment selector 重叠</td><td>两个 Deployment 都只按 <code>app+pool</code> 选 pod</td><td>加 <code>track</code> 标签；selector 不可变，只能删掉重建</td></tr>
+<tr><td>11</td><td><code>kubectl apply</code> 后 replica 数来回变</td><td>manifest 写了 <code>replicas</code>，和 KEDA/HPA 抢</td><td>由 HPA 管理的 Deployment 不在 manifest 里写 replicas</td></tr>
+<tr><td>12</td><td>准入开着仍有 1,812 次 preemption</td><td>在途上限 48 是按 W1 估的，W5 每请求 640 tokens，48 个装不下</td><td>上限 = KV tokens ÷ 每请求 tokens，按 workload 设</td></tr>
+</table>
+</section>
+
+<section id="promql">
+<h2>指标与 PromQL（vLLM 0.34 实际暴露的名字）</h2>
+<pre><code><span class="c"># TTFT / ITL p99，按池</span>
+histogram_quantile(0.99, sum by (le, pool) (rate(vllm:time_to_first_token_seconds_bucket[1m])))
+histogram_quantile(0.99, sum by (le, pool) (rate(vllm:inter_token_latency_seconds_bucket[1m])))
+<span class="c"># 引擎内排队时间</span>
+histogram_quantile(0.99, sum by (le, pod) (rate(vllm:request_queue_time_seconds_bucket[1m])))
+<span class="c"># 压力：running / waiting / KV / preemption</span>
+sum by (pod) (vllm:num_requests_running)      sum by (pod) (vllm:num_requests_waiting)
+sum by (pod) (vllm:kv_cache_usage_perc)       sum by (pod) (rate(vllm:num_preemptions_total[1m]))
+<span class="c"># prefix cache 命中率（按 token）</span>
+sum(rate(vllm:prefix_cache_hits_total[1m])) / sum(rate(vllm:prefix_cache_queries_total[1m]))
+<span class="c"># router 侧</span>
+sum by (worker) (rate(lic_router_requests_total{code="200"}[30s]))
+sum by (reason) (rate(lic_router_rejected_total[30s]))
+histogram_quantile(0.99, sum by (le) (rate(lic_router_queue_wait_seconds_bucket[1m])))
+<span class="c"># 整卡</span>
+nvidia_smi_utilization_gpu_ratio    nvidia_smi_memory_used_bytes</code></pre>
+<p>诊断顺序（playbook 4.2）：TTFT 高 + 排队高 + ITL 稳 → 容量/准入（S2、S4）；TTFT 高 + 排队低 → prompt 长度/prefill（S5）；ITL 尖刺和长 prompt 同步 → prefill/decode 干扰（S5）；错误率 0 但延迟变了 → 配置/编译路径（S6）；GPU 利用率低但排队高 → 不要直接加 GPU，先看 KV、CPU、router（S2 的 router 问题）。</p>
+</section>
+
+<section id="story">
+<h2>面试讲法：两分钟版本</h2>
+<div class="say" style="font-style:normal">
+"I built a small inference cloud on one RTX 5090: k3s in Docker with the NVIDIA device plugin, a private registry, Traefik as the gateway, my own OpenAI-compatible router that discovers vLLM pods through EndpointSlices, Prometheus and Grafana, and KEDA.<br><br>
+First I measured the capacity curve instead of peak throughput: goodput peaked around 60 requests per second on two replicas, and at 160 it collapsed to 5 because the KV cache filled and preemption fed on itself. Admission control with a per-worker cap kept goodput flat at 50 up to 200 offered, with zero preemptions.<br><br>
+For routing, going from two to four replicas left round robin at 40% prefix hits; session affinity reached 73% but made P99 TTFT worse because of a hot worker, which is why I prefer a cost function over raw hit rate.<br><br>
+Operationally, the most useful findings were failures I didn't expect: a canary with zero errors but doubled TPOT from enforce-eager, pod deletions that truncated 20 streams while every status code was 200, and a readiness probe that turned router overload into a full outage. Each one became a gate or a config change.<br><br>
+Finally I wrote a placement simulator from the measured profile plus clearly synthetic accelerators, which showed that the fastest plan cost twelve times the SLO-constrained one, and that low traffic erases a big-batch chip's advantage. I'm careful about the limits: four time-sliced replicas share one GPU, so I use this lab for control-plane behavior, not for scale-out numbers."
+</div>
+<h3>自查清单</h3>
+<div id="checks"></div>
+</section>
+
+<section id="files">
+<h2>文件地图</h2>
+<table>
+<tr><th>路径</th><th>内容</th></tr>
+<tr><td><code>cluster/k3d.yaml</code>、<code>cluster/k3s-cuda/Dockerfile</code></td><td>集群定义、带 NVIDIA toolkit 的 k3s 节点镜像</td></tr>
+<tr><td><code>deploy/gpu/</code></td><td>device plugin（time-slicing）values、GPU smoke pod</td></tr>
+<tr><td><code>deploy/workers/</code></td><td>vllm-interactive、vllm-long、canary</td></tr>
+<tr><td><code>deploy/router/router.yaml</code></td><td>RBAC、ConfigMap、Deployment、Ingress</td></tr>
+<tr><td><code>deploy/monitoring/</code></td><td>Prometheus、Grafana、GPU exporter、dashboard JSON</td></tr>
+<tr><td><code>deploy/autoscale/keda-scaledobject.yaml</code></td><td>S8</td></tr>
+<tr><td><code>router/app.py</code>、<code>router/policies.py</code></td><td>router：发现、准入、转发、六种策略</td></tr>
+<tr><td><code>loadgen/loadgen.py</code></td><td>workload、开环/闭环、JSONL、摘要、引擎计数差值</td></tr>
+<tr><td><code>planner/</code></td><td>S10 的 profiles 和模拟器</td></tr>
+<tr><td><code>bin/lic</code></td><td>所有日常命令</td></tr>
+<tr><td><code>results/</code></td><td>本页所有数字的原始记录（每个请求一行）</td></tr>
+</table>
+<p>集群跑在 latte 的 <code>~/local-inference-cloud</code>；源码在 Mac 的 <code>~/development/local-inference-cloud</code>，改完用 <code>rsync -a --exclude .venv --exclude results ./ latte:local-inference-cloud/</code> 同步。</p>
+</section>
+</main>
+</div>
+<div class="tip" id="tip"></div>
+<script>
+// copy buttons
+document.querySelectorAll('pre').forEach(pre=>{const b=document.createElement('button');b.className='copy';b.type='button';b.textContent='复制';
+ b.onclick=()=>{const t=pre.innerText.replace(/^复制\n?/,'').replace(/\n?复制$/,'');navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>{b.textContent='已复制';setTimeout(()=>b.textContent='复制',1200)})};pre.appendChild(b)});
+// theme toggle
+(function(){const k='lic-theme';let saved=null;try{saved=localStorage.getItem(k)}catch(e){}
+ if(saved)document.documentElement.dataset.theme=saved;
+ document.getElementById('themebtn').onclick=()=>{const cur=document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');const nx=cur==='dark'?'light':'dark';document.documentElement.dataset.theme=nx;try{localStorage.setItem(k,nx)}catch(e){}}})();
+// checklist
+(function(){const items=['能画出 client → gateway → router → engine → GPU，并说清每层由谁决定什么','能用 S2 的数字解释为什么过载时 goodput 会崩，而 TPOT 几乎不变','能说出准入上限应该怎么算，以及设太低的代价（S4）','能解释命中率最高为什么不等于尾延迟最低（S3）','能讲清分池把瓶颈移到了哪里（S5）','能说出 canary 门禁除了错误率还要看什么（S6）','能解释 HTTP 200 的截断从哪来、怎么防（S7）','能说出反应式扩容的时间下限和应对办法（S8）','能讲清 time-slicing 不是隔离，以及这套 lab 的边界（S9）','能用 Little\'s Law 解释大 batch 硬件在低流量时为什么不划算（S10）'];
+ const box=document.getElementById('checks');let st={};try{st=JSON.parse(localStorage.getItem('lic-checks')||'{}')}catch(e){}
+ items.forEach((t,i)=>{const d=document.createElement('label');d.className='check';d.innerHTML='<input type="checkbox"><span></span>';d.querySelector('span').textContent=t;const c=d.querySelector('input');c.checked=!!st[i];c.onchange=()=>{st[i]=c.checked;try{localStorage.setItem('lic-checks',JSON.stringify(st))}catch(e){}};box.appendChild(d)})})();
+// charts
+const tip=document.getElementById('tip');
+function showTip(e,html){tip.innerHTML=html;tip.style.display='block';const x=e.pageX+12,y=e.pageY-10;tip.style.left=Math.min(x,document.documentElement.scrollWidth-tip.offsetWidth-8)+'px';tip.style.top=y+'px'}
+function hideTip(){tip.style.display='none'}
+function lineChart(el,{series,xMax,yMax,xTicks,yTicks,xLabel,yLabel,steps}){
+ const W=720,H=280,m={l:52,r:18,t:14,b:40},iw=W-m.l-m.r,ih=H-m.t-m.b;
+ const sx=v=>m.l+v/xMax*iw, sy=v=>m.t+ih-v/yMax*ih;
+ let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${yLabel} vs ${xLabel}">`;
+ yTicks.forEach(v=>{s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${sy(v)}" y2="${sy(v)}" stroke="var(--grid)" stroke-width="1"/><text x="${m.l-8}" y="${sy(v)+4}" text-anchor="end" font-size="11" fill="var(--muted)">${v}</text>`});
+ xTicks.forEach(v=>{s+=`<text x="${sx(v)}" y="${H-m.b+18}" text-anchor="middle" font-size="11" fill="var(--muted)">${v}</text>`});
+ s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${sy(0)}" y2="${sy(0)}" stroke="var(--axis)"/>`;
+ s+=`<text x="${m.l+iw/2}" y="${H-4}" text-anchor="middle" font-size="11.5" fill="var(--ink-2)">${xLabel}</text>`;
+ s+=`<text x="14" y="${m.t+ih/2}" text-anchor="middle" font-size="11.5" fill="var(--ink-2)" transform="rotate(-90 14 ${m.t+ih/2})">${yLabel}</text>`;
+ series.forEach(se=>{const pts=se.data;let d='';
+  if(se.step){pts.forEach((p,i)=>{d+=(i?`H${sx(p[0])}V${sy(p[1])}`:`M${sx(p[0])},${sy(p[1])}`)})}
+  else{d=pts.map((p,i)=>(i?'L':'M')+sx(p[0])+','+sy(p[1])).join('')}
+  s+=`<path d="${d}" fill="none" stroke="${se.color}" stroke-width="2" stroke-linejoin="round"/>`;
+  if(!se.step)pts.forEach(p=>{s+=`<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="4.5" fill="${se.color}" stroke="var(--surface)" stroke-width="2"/><circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="12" fill="transparent" data-tip="${se.name}<br>${p[2]||''}"/>`});
+  const last=pts[pts.length-1];s+=`<text x="${sx(last[0])-4}" y="${sy(last[1])-10}" text-anchor="end" font-size="11.5" fill="var(--ink-2)">${se.label}</text>`;
+ });
+ (steps||[]).forEach((b,i)=>{s+=`<rect x="${sx(b[0])}" y="${m.t}" width="${sx(b[1])-sx(b[0])}" height="${ih}" fill="var(--ink)" opacity="0.05"/><text x="${sx(b[0])+6}" y="${m.t+14+i*18}" font-size="11" fill="var(--muted)">${b[2]}</text>`});
+ s+='</svg>';el.innerHTML=s;
+ el.querySelectorAll('[data-tip]').forEach(c=>{c.addEventListener('mousemove',e=>showTip(e,c.dataset.tip));c.addEventListener('mouseleave',hideTip)});
+}
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function draw(){
+ lineChart(document.getElementById('chart-s4'),{xMax:210,yMax:70,xTicks:[0,50,100,150,200],yTicks:[0,20,40,60],xLabel:'offered load (req/s)',yLabel:'goodput (req/s)',
+  series:[{name:'无界队列',label:'无界',color:'var(--s1)',data:[[4,4.68,'4 req/s → 4.7，TTFT p99 0.05 s'],[16,16.14,'16 → 16.1，TTFT p99 0.06 s'],[48,43.11,'48 → 43.1，TTFT p99 0.09 s'],[96,59.11,'96 → 59.1，TTFT p99 0.86 s'],[128,7.93,'128 → 7.9，TTFT p99 23.5 s'],[160,5.02,'160 → 5.0，TTFT p99 25.1 s'],[200,3.07,'200 → 3.1，TTFT p99 41.7 s']]},
+          {name:'准入控制',label:'准入',color:'var(--s2)',data:[[96,50.18,'96 → 50.2，拒绝 24%'],[128,50.15,'128 → 50.2，TTFT p99 0.71 s'],[160,49.65,'160 → 49.7，TTFT p99 0.84 s'],[200,49.47,'200 → 49.5，TTFT p99 0.92 s']]}]});
+ lineChart(document.getElementById('chart-s8'),{xMax:330,yMax:42,xTicks:[0,60,120,180,240,300],yTicks:[0,10,20,30,40],xLabel:'time (s)',yLabel:'goodput req/s · replicas×10',
+  steps:[[30,270,'60 req/s 突发'],[41,204,'扩容决定 → 新 pod Ready']],
+  series:[{name:'goodput',label:'goodput',color:'var(--s1)',data:[[15,20.3,'0–30 s：20.3 req/s'],[45,7.0,'30–60 s：7.0'],[75,1.7,'60–90 s：1.7'],[105,1.7,'90–120 s：1.7'],[135,2.2,'120–150 s：2.2'],[165,2.7,'150–180 s：2.7'],[195,2.8,'180–210 s：2.8（新 pod 在 204–209 s Ready）'],[225,2.0,'210–240 s：2.0'],[255,1.9,'240–270 s：1.9'],[285,18.6,'270–300 s：18.6'],[315,20.7,'300–330 s：20.7']]},
+          {name:'ready replicas',label:'ready ×10',color:'var(--s2)',step:true,data:[[0,10],[204,20],[209,30],[330,30]]}]});
+}
+draw();
+</script>
+</body>
+</html>

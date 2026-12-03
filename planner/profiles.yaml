@@ -1,0 +1,47 @@
+# Hardware / artifact profiles for the placement simulator (S10).
+# "measured" rows come from this lab (Qwen3-1.7B BF16, vLLM 0.34, one RTX 5090 slot):
+#   prefill  : W2 runs, TTFT ~= 10 ms + 25 ms per 1K prompt tokens (36 / 110 / 186 ms at 1K / 4K / 7K)
+#   decode   : W3 runs, TPOT 3 ms @1, 9 ms @16, 10 ms @64 concurrent sequences
+#   KV       : 23,360 tokens per replica (2.5 GiB), so batch x context must fit
+# Everything marked synthetic is invented to practise the reasoning. It is NOT data about any
+# vendor's chip or about Luminal's compiler.
+hardware:
+  rtx5090-vllm:
+    measured: true
+    usd_per_hour: 0.70            # assumption: rough rental price of one 5090-class GPU
+    prefill_ms_fixed: 10
+    prefill_ms_per_1k: 25
+    tpot_ms: {1: 3, 16: 9, 64: 10}  # decode latency by concurrent sequences (interpolated)
+    kv_tokens: 23360
+    max_context: 8192
+    cold_start_s: 155
+  fast-gpu-compiled:              # synthetic: a bigger GPU with a compiler-tuned decode path
+    measured: false
+    usd_per_hour: 2.10
+    prefill_ms_fixed: 6
+    prefill_ms_per_1k: 9
+    tpot_ms: {1: 2.2, 16: 5, 64: 6.5, 128: 8}
+    kv_tokens: 400000
+    max_context: 131072
+    cold_start_s: 240
+  asic-batch:                     # synthetic: cheap per token at large batch, poor at small batch,
+    measured: false               # long compile, limited shape coverage
+    usd_per_hour: 0.90
+    prefill_ms_fixed: 30
+    prefill_ms_per_1k: 6
+    tpot_ms: {1: 9, 16: 10, 64: 11, 256: 14}
+    kv_tokens: 600000
+    max_context: 32768
+    cold_start_s: 900
+    supported_max_batch: 256
+
+# Request classes (playbook 8.3). share = fraction of requests; SLOs per class.
+classes:
+  interactive: {share: 0.55, prompt: 800,   output: 250,  slo_ttft_s: 0.5, slo_tpot_s: 0.030}
+  agent_turn:  {share: 0.30, prompt: 6000,  output: 400,  slo_ttft_s: 1.0, slo_tpot_s: 0.040}
+  long_ctx:    {share: 0.05, prompt: 60000, output: 1000, slo_ttft_s: 8.0, slo_tpot_s: 0.060}
+  batch:       {share: 0.10, prompt: 8000,  output: 1500, slo_ttft_s: 60,  slo_tpot_s: 0.200}
+
+traffic:
+  requests_per_s: 40
+  headroom: 0.30                  # keep 30% of each pool free for bursts and failures

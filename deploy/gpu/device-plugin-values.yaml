@@ -1,0 +1,21 @@
+# NVIDIA device plugin: advertises the RTX 5090 to the scheduler as nvidia.com/gpu.
+# Time-slicing turns one physical GPU into 4 schedulable "GPUs". It is NOT isolation:
+# the pods share SMs, HBM bandwidth and the 32 GB of memory (see scenario S9).
+runtimeClassName: nvidia
+nodeSelector:
+  lic.dev/pool: gpu
+tolerations:
+  - key: nvidia.com/gpu
+    operator: Exists
+    effect: NoSchedule
+config:
+  map:
+    default: |-
+      version: v1
+      sharing:
+        timeSlicing:
+          renameByDefault: false
+          failRequestsGreaterThanOne: true
+          resources:
+            - name: nvidia.com/gpu
+              replicas: 4

@@ -1,0 +1,33 @@
+# S8: scale the interactive pool on queueing, read from Prometheus.
+#   install KEDA:  helm repo add kedacore https://kedacore.github.io/charts
+#                  helm upgrade --install keda kedacore/keda -n keda --create-namespace
+# Signal = requests waiting inside the engines + requests waiting in the router. GPU
+# utilisation is a poor signal for LLM serving (a full KV cache can sit at modest SM use).
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: vllm-interactive
+  namespace: lic
+spec:
+  scaleTargetRef:
+    name: vllm-interactive
+  minReplicaCount: 1
+  maxReplicaCount: 3          # 4 GPU slots, one belongs to the long pool
+  pollingInterval: 5
+  cooldownPeriod: 120
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 0
+          policies: [{type: Pods, value: 2, periodSeconds: 15}]
+        scaleDown:
+          stabilizationWindowSeconds: 180   # a replica costs 2.5 min to bring back; do not flap
+          policies: [{type: Pods, value: 1, periodSeconds: 60}]
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus.monitoring:9090/prometheus
+        query: |
+          sum(vllm:num_requests_waiting{pool="interactive"}) + sum(lic_router_queue_depth{pool="interactive"} or vector(0))
+        threshold: "8"        # target waiting requests per replica

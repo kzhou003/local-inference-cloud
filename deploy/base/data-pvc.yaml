@@ -1,0 +1,10 @@
+# The cloud's "data lake": experience store, discovery runs, datasets, registry + ledger,
+# desired-state versions. local-path = a directory on the CPU node; every reader/writer
+# (router, controller, evolve jobs) is scheduled on that node (ReadWriteOnce).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: lic-data, namespace: lic}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources: {requests: {storage: 5Gi}}

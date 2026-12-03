@@ -1,0 +1,28 @@
+# Desired state v0 (hand-written seed). The planner (evolve/planner.py) derives every later
+# version from this one plus discovery and learned artifacts; each version is registered in the
+# ledger as plan/ds-<hash> and applied by the reconciler. Edit this file only to change the seed.
+worker_pools:
+  interactive:
+    model: Qwen/Qwen3-1.7B
+    revision: 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e
+    replicas: 2
+    gpu_per_replica: 1
+    engine:
+      revision: 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e
+      served-model-name: qwen3
+      port: "8000"
+      max-model-len: "8192"
+      kv-cache-memory-bytes: 2560M
+      gpu-memory-utilization: "0.15"
+      max-num-seqs: "48"            # promoted by the reconciler in E9 (plan ds-414c27ed15)
+      enable-prefix-caching: true
+      shutdown-timeout: "30"
+routing:
+  policy: cost
+  profile: LOAD_BALANCED
+  isl_chars_per_token: 4.0
+  reservation:
+    mode: "off"
+    quantile: p90
+    table: {}
+    capacity_tokens: {}
